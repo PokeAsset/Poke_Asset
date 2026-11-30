@@ -16,11 +16,15 @@ async function setNames() {
 }
 
 module.exports = async (req, res) => {
-  const secret = process.env.CRON_SECRET;
+  const secret = String(process.env.CRON_SECRET || '').trim();
   if (!secret) return send(res, 503, { error: 'Set CRON_SECRET in Vercel first.' });
-  const q = req.query || {};
-  const given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') || String(q.key || '');
-  if (given !== secret) return send(res, 401, { error: 'Not allowed.' });
+  let q = req.query || {};
+  if (!q.key && req.url && req.url.includes('?')) q = Object.fromEntries(new URLSearchParams(req.url.split('?')[1]));
+  const given = (String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') || String(q.key || '')).trim();
+  if (!given) return send(res, 401, { error: 'No key was sent. Add ?key=YOURSECRET to the end of the address.' });
+  if (given !== secret) {
+    return send(res, 401, { error: `Not allowed. The key you sent has ${given.length} characters; the secret stored in Vercel has ${secret.length}. They must match exactly.` });
+  }
   if (!cache.configured()) return send(res, 503, { error: 'Set SUPABASE_URL and SUPABASE_SERVICE_KEY in Vercel first.' });
   const provider = PROVIDERS.find((p) => p.configured());
   if (!provider) return send(res, 503, { error: 'Set POKETRACE_API_KEY or PRICE_API_KEY in Vercel first.' });
