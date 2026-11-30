@@ -111,3 +111,9 @@ Menu → Community → eBay listings (also a button on the Marketplace page). Us
 ## eBay Partner Network (affiliate links)
 
 Set `EXPO_PUBLIC_EPN_CAMPAIGN_ID` in Vercel to your EPN campaign ID (then redeploy: it is read at build time). Every eBay link in the app (search links, eBay listings, sold items) then carries `mkcid=1&mkrid=711-53200-19255-0&campid=…&toolid=10001&mkevt=1`. Without it the links are plain. A disclosure line is shown next to eBay links.
+
+## App Store readiness (update 18)
+
+- **Delete my account** (Account page) calls `api/account.js`, which checks the person's own token and then removes the account with `SUPABASE_SERVICE_KEY`; portfolios, listings, reports and orders go with it through the database's cascade rules, and photos in `listing-photos/<user id>/` are removed.
+- **Privacy policy / Terms of use** pages (Menu → About, and Account). Set `EXPO_PUBLIC_CONTACT_EMAIL` in Vercel to show your support email. These are starting texts, not legal advice: have a lawyer review them.
+- Empty placeholder menu items (Messages, Live shop, Business dashboard, Suppliers, Moderation) are hidden.

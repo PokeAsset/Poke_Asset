@@ -23,6 +23,8 @@ type Auth = {
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (email: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
+  /** A current access token for server calls that act as the signed-in person (null if signed out). */
+  getAccessToken: () => Promise<string | null>;
   resetPassword: (email: string) => Promise<AuthResult>;
   setNewPassword: (password: string) => Promise<AuthResult>;
   /** Call the account database as the signed-in person. */
@@ -321,9 +323,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [validSession],
   );
 
+  const getAccessToken = useCallback(async () => (await validSession())?.accessToken ?? null, [validSession]);
+
   const value = useMemo<Auth>(
-    () => ({ status, session, recovering: !!recoveryToken, signIn, signUp, signOut, resetPassword, setNewPassword, rest, uploadPhoto }),
-    [status, session, recoveryToken, signIn, signUp, signOut, resetPassword, setNewPassword, rest, uploadPhoto],
+    () => ({ status, session, recovering: !!recoveryToken, signIn, signUp, signOut, getAccessToken, resetPassword, setNewPassword, rest, uploadPhoto }),
+    [status, session, recoveryToken, signIn, signUp, signOut, getAccessToken, resetPassword, setNewPassword, rest, uploadPhoto],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -42,21 +42,23 @@ export const MENU: { section: string; items: Item[] }[] = [
     section: 'Community',
     items: [
       { label: 'eBay listings', icon: 'pricetags-outline', go: tab('eBay') },
-      { label: 'Messages', icon: 'chatbox-outline', go: stub('Messages', 'Community') },
       { label: 'My sale staging', icon: 'storefront-outline', go: ['SaleStaging'] },
-      { label: 'Live shop', icon: 'pricetag-outline', go: stub('Live shop', 'Community') },
       { label: 'My orders', icon: 'receipt-outline', go: ['MyOrders'] },
     ],
   },
   {
     section: 'Business',
     items: [
-      { label: 'Business dashboard', icon: 'bar-chart-outline', go: stub('Business dashboard', 'Business') },
-      { label: 'Suppliers', icon: 'cube-outline', go: stub('Suppliers', 'Business') },
       { label: 'Marketplace ops', icon: 'trending-up-outline', go: ['MarketOps'] },
       { label: 'PokéGrade', icon: 'speedometer-outline', go: ['Grade'] },
-      { label: 'Moderation', icon: 'shield-checkmark-outline', go: stub('Moderation', 'Business') },
       { label: 'Data health', icon: 'server-outline', go: ['DataHealth'] },
+    ],
+  },
+  {
+    section: 'About',
+    items: [
+      { label: 'Privacy policy', icon: 'lock-closed-outline', go: ['Legal', { doc: 'privacy' }] },
+      { label: 'Terms of use', icon: 'document-text-outline', go: ['Legal', { doc: 'terms' }] },
     ],
   },
 ];

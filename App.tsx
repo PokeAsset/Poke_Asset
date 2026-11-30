@@ -23,6 +23,7 @@ import SaleStaging from './src/screens/SaleStaging';
 import Store from './src/screens/Store';
 import MyOrders from './src/screens/MyOrders';
 import EbayListings from './src/screens/EbayListings';
+import Legal from './src/screens/Legal';
 import MarketOps from './src/screens/MarketOps';
 import DataHealth from './src/screens/DataHealth';
 import Trade from './src/screens/Trade';
@@ -149,6 +150,7 @@ export default function App() {
               <Stack.Screen name="DataHealth" component={DataHealth} />
               <Stack.Screen name="Trade" component={Trade} />
               <Stack.Screen name="Placeholder" component={Placeholder} />
+              <Stack.Screen name="Legal" component={Legal} />
             </Stack.Navigator>
             <MenuDrawer navigation={drawerNav} />
           </NavigationContainer>

@@ -388,3 +388,12 @@ export const ebaySearchUrl = (q: string): string =>
 
 /** Shown wherever eBay links appear. */
 export const EBAY_DISCLOSURE = 'eBay links may be affiliate links: PokéAsset can earn a commission if you buy, at no extra cost to you.';
+
+/** Permanently deletes the signed-in person's account and data (needs their access token). */
+export async function deleteAccountOnServer(token: string): Promise<void> {
+  await call<{ ok: boolean }>('/api/account', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ confirm: 'DELETE' }),
+  });
+}

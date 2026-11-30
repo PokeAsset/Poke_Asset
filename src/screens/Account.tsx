@@ -6,6 +6,8 @@ import { Btn, Loading, PageHead, Panel, Screen, Segmented } from '../ui';
 import { useAuth } from '../auth';
 import { CloudStatus, useCloud } from '../cloud';
 import { useStore } from '../store';
+import { deleteAccountOnServer } from '../server';
+import { useNavigation } from '@react-navigation/native';
 
 const MODES = ['Sign in', 'Create account'];
 
@@ -119,6 +121,32 @@ export default function Account() {
     }
   };
 
+  const nav = useNavigation<any>();
+  const [delText, setDelText] = useState('');
+  const [delBusy, setDelBusy] = useState(false);
+  const [delMsg, setDelMsg] = useState('');
+  const deleteAccount = async () => {
+    if (delText.trim() !== 'DELETE') {
+      setDelMsg('Type DELETE (capital letters) to confirm.');
+      return;
+    }
+    setDelBusy(true);
+    setDelMsg('');
+    try {
+      const token = await auth.getAccessToken();
+      if (!token) throw new Error('Sign in again, then try deleting your account.');
+      await deleteAccountOnServer(token);
+      await auth.signOut();
+      store.loadData(null);
+      setDelText('');
+      setDelMsg('Your account and its saved data were deleted.');
+    } catch (e: any) {
+      setDelMsg(e?.message ?? 'Could not delete the account.');
+    } finally {
+      setDelBusy(false);
+    }
+  };
+
   const signOut = async (clear: boolean) => {
     if (clear && !confirmClear) {
       setConfirmClear(true);
@@ -225,6 +253,27 @@ export default function Account() {
           </Text>
           <View style={{ alignSelf: 'flex-start' }}>
             <Btn label={confirmClear ? 'Tap again to confirm' : 'Sign out and clear this device'} onPress={() => signOut(true)} />
+          </View>
+        </Panel>
+
+        <Panel style={{ gap: 10 }}>
+          <Text style={a.h}>Delete my account</Text>
+          <Text style={a.p}>
+            This permanently deletes your account, your saved collection, your sale staging listings, photos and orders. It cannot be undone.
+            Type DELETE below to confirm.
+          </Text>
+          <TextInput style={a.input} value={delText} onChangeText={setDelText} placeholder="Type DELETE" placeholderTextColor={colors.muted} autoCapitalize="characters" autoCorrect={false} />
+          {delMsg ? <Text style={{ color: delMsg.startsWith('Your account') ? colors.green : colors.red }}>{delMsg}</Text> : null}
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Btn label={delBusy ? 'Deleting…' : 'Delete my account'} disabled={delBusy} onPress={deleteAccount} />
+          </View>
+        </Panel>
+
+        <Panel style={{ gap: 10 }}>
+          <Text style={a.h}>About</Text>
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            <Btn label="Privacy policy" onPress={() => nav.navigate('Legal', { doc: 'privacy' })} />
+            <Btn label="Terms of use" onPress={() => nav.navigate('Legal', { doc: 'terms' })} />
           </View>
         </Panel>
       </>
