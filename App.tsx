@@ -15,7 +15,6 @@ import MenuDrawer from './src/MenuDrawer';
 import Home from './src/screens/Home';
 import Assistant from './src/screens/Assistant';
 import Scan, { SealedScan } from './src/screens/Scan';
-import Marketplace from './src/screens/Marketplace';
 import MyCards from './src/screens/MyCards';
 import Alerts from './src/screens/Alerts';
 import Grade from './src/screens/Grade';
@@ -42,7 +41,7 @@ const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionico
   Home: ['grid-outline', 'grid'],
   Assistant: ['sparkles-outline', 'sparkles'],
   Scan: ['scan-outline', 'scan'],
-  Marketplace: ['people-outline', 'people'],
+  eBay: ['pricetags-outline', 'pricetags'],
   Collection: ['library-outline', 'library'],
   Alerts: ['notifications-outline', 'notifications'],
 };
@@ -64,7 +63,7 @@ function Tabs() {
       <Tab.Screen name="Home" component={Home} />
       <Tab.Screen name="Assistant" component={Assistant} />
       <Tab.Screen name="Scan" component={Scan} />
-      <Tab.Screen name="Marketplace" component={Marketplace} />
+      <Tab.Screen name="eBay" component={EbayListings} options={{ title: 'eBay listings' }} />
       <Tab.Screen name="Collection" component={MyCards} />
       <Tab.Screen name="Alerts" component={Alerts} />
     </Tab.Navigator>

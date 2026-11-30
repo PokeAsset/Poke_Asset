@@ -103,10 +103,22 @@ const pokeTrace = {
   configured: () => !!process.env.POKETRACE_API_KEY,
   async call(params) {
     const qs = new URLSearchParams({ product_type: 'sealed', market: 'US', ...params }).toString();
-    const r = await fetchTimeout(`https://api.poketrace.com/v2/cards?${qs}`, { headers: { 'X-API-Key': process.env.POKETRACE_API_KEY, Accept: 'application/json' } }, 20000);
+    const go = () => fetchTimeout(`https://api.poketrace.com/v2/cards?${qs}`, { headers: { 'X-API-Key': String(process.env.POKETRACE_API_KEY || '').trim(), Accept: 'application/json' } }, 20000);
+    let r = await go();
+    if (r.status === 429) { // a short "slow down" is retried once
+      const wait = Number(r.headers.get('retry-after'));
+      if (wait > 0 && wait <= 5) { await new Promise((ok) => setTimeout(ok, wait * 1000 + 200)); r = await go(); }
+    }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
-      const e = new Error(r.status === 429 ? 'PokeTrace is busy or the daily limit is used up. Try again in a few seconds.' : (j.message || j.error || `PokeTrace answered ${r.status}`));
+      const said = String(j.message || (typeof j.error === 'string' ? j.error : '') || '').slice(0, 200);
+      const left = r.headers.get('x-ratelimit-remaining');
+      const again = r.headers.get('retry-after');
+      const e = new Error(
+        r.status === 429
+          ? `PokeTrace says: ${said || 'too many requests'}${again ? ` (try again in ${again}s)` : ''}${left != null ? ` (requests left: ${left})` : ''}`
+          : said || `PokeTrace answered ${r.status}`
+      );
       e.status = r.status;
       throw e;
     }

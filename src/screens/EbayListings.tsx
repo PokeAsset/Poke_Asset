@@ -80,7 +80,7 @@ export default function EbayListings() {
 
   return (
     <Screen>
-      <PageHead eyebrow="Marketplace" title="eBay listings" text="Pokémon listings from eBay. Tap one to see its photo and price, then open the real listing on eBay." />
+      <PageHead eyebrow="eBay" title="eBay listings" text="Pokémon listings from eBay. Tap one to see its photo and price, then open the real listing on eBay." />
       <SearchBox value={q} onChangeText={setQ} placeholder="e.g. Charizard ex, Elite Trainer Box…" />
       <Segmented options={['Cards', 'All Pokémon']} value={kind} onChange={(v) => { setKind(v); if (items) run(sort, v); }} />
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>

@@ -41,13 +41,11 @@ export const MENU: { section: string; items: Item[] }[] = [
   {
     section: 'Community',
     items: [
-      { label: 'Marketplace', icon: 'people-outline', go: tab('Marketplace') },
+      { label: 'eBay listings', icon: 'pricetags-outline', go: tab('eBay') },
       { label: 'Messages', icon: 'chatbox-outline', go: stub('Messages', 'Community') },
       { label: 'My sale staging', icon: 'storefront-outline', go: ['SaleStaging'] },
       { label: 'Live shop', icon: 'pricetag-outline', go: stub('Live shop', 'Community') },
-      { label: 'Store', icon: 'storefront-outline', go: ['Store'] },
       { label: 'My orders', icon: 'receipt-outline', go: ['MyOrders'] },
-      { label: 'eBay listings', icon: 'pricetags-outline', go: ['EbayListings'] },
     ],
   },
   {
