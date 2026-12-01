@@ -42,6 +42,7 @@ export const MENU: { section: string; items: Item[] }[] = [
     section: 'Community',
     items: [
       { label: 'eBay listings', icon: 'pricetags-outline', go: tab('eBay') },
+      { label: 'Deal finder', icon: 'flash-outline', go: ['Deals'] },
       { label: 'My sale staging', icon: 'storefront-outline', go: ['SaleStaging'] },
       { label: 'My orders', icon: 'receipt-outline', go: ['MyOrders'] },
     ],

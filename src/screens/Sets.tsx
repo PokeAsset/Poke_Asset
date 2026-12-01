@@ -180,6 +180,10 @@ export function SetDetail({ route }: any) {
         </View>
       </View>
 
+      <View style={{ alignSelf: 'flex-start' }}>
+        <Btn kind="gold" icon="checkmark-done-outline" label="Plan completion" onPress={() => nav.navigate('SetPlanner', { set })} />
+      </View>
+
       <View style={{ flexDirection: 'row', gap: 24, borderBottomWidth: 1, borderBottomColor: colors.border }}>
         <Tab label="Cards" count={cards.length || null} on={tab === 'cards'} onPress={() => setTab('cards')} />
         <Tab label="Sealed Products" count={items ? items.length : null} on={tab === 'sealed'} onPress={() => setTab('sealed')} />

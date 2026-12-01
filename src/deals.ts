@@ -1,0 +1,42 @@
+import { EbayItem } from './server';
+import { Card } from './types';
+
+// Words that mean the listing is not a single raw card in normal condition.
+const SKIP = /\b(psa|bgs|cgc|sgc|ace|graded|grade|slab|lot|lots|bundle|proxy|custom|digital|online|code|sealed|booster|pack|bulk|collection|choose|pick|reprint|replica|fake|orica|metal)\b/i;
+
+export type Deal = {
+  item: EbayItem;
+  /** price plus shipping when eBay gave one */
+  total: number;
+  market: number;
+  /** 0.25 = 25% below market */
+  belowPct: number;
+  /** so far below market that it deserves extra care */
+  warn: boolean;
+};
+
+const numPart = (c: Card) => String(c.number ?? '').split('/')[0].replace(/^0+/, '').toLowerCase();
+
+/**
+ * Keeps single, raw, fixed-price US-dollar listings of this card that cost less than its market price.
+ * Auctions are skipped because their price is only the current bid.
+ */
+export function findDeals(items: EbayItem[], card: Card, market: number, minBelow = 0.1): Deal[] {
+  const num = numPart(card);
+  const first = card.name.toLowerCase().split(/\s+/)[0];
+  const out: Deal[] = [];
+  for (const it of items) {
+    if (it.price == null || it.price <= 0) continue;
+    if (it.currency && it.currency !== 'USD') continue;
+    if (it.buyingOptions.length && !it.buyingOptions.includes('FIXED_PRICE')) continue;
+    const title = it.title.toLowerCase();
+    if (SKIP.test(title)) continue;
+    if (!title.includes(first)) continue;
+    if (num && !new RegExp(`(^|[^0-9a-z])0*${num.replace(/[^a-z0-9]/g, '')}([^0-9a-z]|$)`).test(title)) continue;
+    const total = it.price + (it.shipping ?? 0);
+    const belowPct = (market - total) / market;
+    if (belowPct < minBelow) continue;
+    out.push({ item: it, total, market, belowPct, warn: belowPct > 0.6 });
+  }
+  return out.sort((a, b) => b.belowPct - a.belowPct);
+}
