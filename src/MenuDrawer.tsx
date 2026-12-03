@@ -36,6 +36,7 @@ export const MENU: { section: string; items: Item[] }[] = [
       { label: 'My cards', icon: 'layers-outline', go: tab('Collection') },
       { label: 'Wishlist', icon: 'heart-outline', go: ['Wishlist'] },
       { label: 'Trade analyzer', icon: 'scale-outline', go: ['Trade'] },
+      { label: 'Import & export', icon: 'swap-vertical-outline', go: ['ImportExport'] },
     ],
   },
   {
@@ -58,6 +59,7 @@ export const MENU: { section: string; items: Item[] }[] = [
   {
     section: 'About',
     items: [
+      { label: 'Send feedback', icon: 'chatbubble-ellipses-outline', go: ['Feedback'] },
       { label: 'Privacy policy', icon: 'lock-closed-outline', go: ['Legal', { doc: 'privacy' }] },
       { label: 'Terms of use', icon: 'document-text-outline', go: ['Legal', { doc: 'terms' }] },
     ],

@@ -24,6 +24,10 @@ import Store from './src/screens/Store';
 import MyOrders from './src/screens/MyOrders';
 import EbayListings from './src/screens/EbayListings';
 import Legal from './src/screens/Legal';
+import Feedback from './src/screens/Feedback';
+import ImportExport from './src/screens/ImportExport';
+import InstallHint from './src/InstallHint';
+import { track, trackScreen } from './src/analytics';
 import Deals from './src/screens/Deals';
 import SetPlanner from './src/screens/SetPlanner';
 import MarketOps from './src/screens/MarketOps';
@@ -129,7 +133,14 @@ export default function App() {
         <StoreProvider>
         <CloudProvider>
           {/* key remounts the screens so every style picks up the new colours; navigation state is restored */}
-          <NavigationContainer key={mode} theme={navTheme} ref={rootRef} initialState={navState.current}>
+          <NavigationContainer
+            key={mode}
+            theme={navTheme}
+            ref={rootRef}
+            initialState={navState.current}
+            onReady={() => track('app_open')}
+            onStateChange={() => trackScreen(rootRef.getCurrentRoute()?.name)}
+          >
             <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
             <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
               <Stack.Screen name="Tabs" component={Tabs} />
@@ -155,8 +166,11 @@ export default function App() {
               <Stack.Screen name="Legal" component={Legal} />
               <Stack.Screen name="Deals" component={Deals} />
               <Stack.Screen name="SetPlanner" component={SetPlanner} />
+              <Stack.Screen name="Feedback" component={Feedback} />
+              <Stack.Screen name="ImportExport" component={ImportExport} />
             </Stack.Navigator>
             <MenuDrawer navigation={drawerNav} />
+            <InstallHint />
           </NavigationContainer>
         </CloudProvider>
         </StoreProvider>

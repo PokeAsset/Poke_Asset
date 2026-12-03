@@ -1,4 +1,5 @@
 const { limited, send, readBody, geminiStream } = require('./_util');
+const quota = require('./_quota');
 const { normalizeCard, listOf, num, ppt } = require('./_pricing');
 
 const SYSTEM =
@@ -104,6 +105,8 @@ async function runTool(name, args) {
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
   if (limited(req, 20)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
+  const q = await quota.bump(req, 'assistant', 40);
+  if (!q.ok) return send(res, 429, { error: `You have used today's ${q.limit} assistant questions. They reset tomorrow.` });
   const body = await readBody(req);
   const msgs = Array.isArray(body.messages) ? body.messages.slice(-16) : [];
   const context = typeof body.context === 'string' ? body.context.slice(0, 9000) : '';

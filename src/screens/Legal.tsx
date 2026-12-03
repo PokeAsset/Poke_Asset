@@ -30,7 +30,9 @@ const PRIVACY: Section[] = [
     h: 'How we use it',
     p: [
       'To run the app: sign you in, save your collection, show prices, answer assistant questions and operate listings.',
-      'To keep the service safe and working, for example limiting abuse and fixing errors.',
+      'To keep the service safe and working, for example limiting abuse and fixing errors. We count daily assistant and scan use per visitor, using a one-way scrambled form of your network address, to keep costs under control.',
+      'To learn which screens are used, we record anonymous events (the screen name and a random id made on your device). No names, emails or card details are included.',
+      'If you send feedback, we store the message and the email you choose to add.',
       'We do not sell your personal information.',
     ],
   },

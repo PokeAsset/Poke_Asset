@@ -1,4 +1,5 @@
 const { limited, send, readBody, gemini } = require('./_util');
+const quota = require('./_quota');
 
 const PROMPTS = {
   card:
@@ -24,6 +25,8 @@ const PROMPTS = {
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
   if (limited(req, 12)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
+  const q = await quota.bump(req, 'vision', 20);
+  if (!q.ok) return send(res, 429, { error: `You have used today's ${q.limit} photo scans. They reset tomorrow.` });
   const body = await readBody(req);
   const task = body.task;
   const images = Array.isArray(body.images) ? body.images.slice(0, 5) : [];

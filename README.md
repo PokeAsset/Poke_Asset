@@ -123,3 +123,11 @@ Set `EXPO_PUBLIC_EPN_CAMPAIGN_ID` in Vercel to your EPN campaign ID (then redepl
 - **Deal finder** (Menu → Community): `src/deals.ts` filters eBay results (needs the eBay keys) to single, raw, Buy It Now USD listings priced below the card's market price; very low prices get a warning.
 - **Sell, hold or grade?** panel at the bottom of every card page: `src/advisor.ts`, plain rules over price history, what you paid and graded prices, with every reason shown.
 - **Set planner** (set page → Plan completion): `src/planner.ts`, missing cards cheapest first, running total, budget coverage, main set vs master set.
+
+## App-like features (update 20)
+- **Home Screen app (PWA):** `public/manifest.webmanifest`, icons, `public/sw.js` (offline shell; never caches `/api`), install hint (`src/InstallHint.tsx`).
+- **Analytics:** anonymous events via `/api/track` into Supabase `analytics_events`.
+- **Feedback:** `/api/feedback` into Supabase `feedback`; screen `Send feedback`.
+- **Import / export:** CSV, `src/screens/ImportExport.tsx`.
+- **Daily limits:** `ASSISTANT_DAILY_LIMIT` (default 40) and `VISION_DAILY_LIMIT` (default 20) per visitor. Needs `supabase/app.sql`; without it limits are simply off.
+- Run `supabase/app.sql` once. Not included: push notifications.

@@ -397,3 +397,24 @@ export async function deleteAccountOnServer(token: string): Promise<void> {
     body: JSON.stringify({ confirm: 'DELETE' }),
   });
 }
+
+/** Anonymous usage event (screen views etc.). Never throws; ignored if the server is not set up. */
+export function sendEvent(anon: string, name: string, screen?: string) {
+  try {
+    fetch(`${BASE}/api/track`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ anon, name, screen }),
+    }).catch(() => {});
+  } catch {
+    // analytics must never break the app
+  }
+}
+
+export async function sendFeedback(kind: string, message: string, contact: string, page?: string): Promise<void> {
+  await call<{ ok: boolean }>('/api/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind, message, contact, page }),
+  });
+}

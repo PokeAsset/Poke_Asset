@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -42,6 +43,14 @@ export default function Home() {
   const nav = useNavigation<any>();
   const { recent, owned, sealed } = useStore();
   const totals = combinedTotals(owned, sealed);
+  const [welcomed, setWelcomed] = useState(true);
+  useEffect(() => {
+    AsyncStorage.getItem('pokeasset.welcomed').then((v) => setWelcomed(!!v)).catch(() => setWelcomed(true));
+  }, []);
+  const dismissWelcome = () => {
+    setWelcomed(true);
+    AsyncStorage.setItem('pokeasset.welcomed', '1').catch(() => {});
+  };
   const copies = totals.singles.copies + totals.sealed.items;
   const search = useCardSearch();
   const [featured, setFeatured] = useState<Card[]>([]);
@@ -102,6 +111,29 @@ export default function Home() {
           ))}
         </View>
       </Panel>
+
+      {!welcomed && owned.length + sealed.length === 0 ? (
+        <Panel style={{ gap: 12 }}>
+          <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Welcome to PokéAsset</Text>
+          {[
+            ['search-outline', '1. Find a card', 'Search above, or tap Scan to identify one with your camera.'],
+            ['add-circle-outline', '2. Add what you own', 'Open a card and tap add. Enter what you paid to see profit and loss.'],
+            ['trending-up-outline', '3. Watch it grow', 'Prices refresh automatically. Set alerts and plan the sets you want to finish.'],
+          ].map(([ic, t, d]) => (
+            <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+              <Ionicons name={ic as any} size={24} color={colors.amber} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontWeight: '700' }}>{t}</Text>
+                <Text style={{ color: colors.muted }}>{d}</Text>
+              </View>
+            </View>
+          ))}
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            <Chip label="Import from a spreadsheet" onPress={() => { dismissWelcome(); nav.navigate('ImportExport'); }} />
+            <Chip label="Got it" onPress={dismissWelcome} />
+          </View>
+        </Panel>
+      ) : null}
 
       {owned.length + sealed.length > 0 ? (
         <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Collection' })}>
