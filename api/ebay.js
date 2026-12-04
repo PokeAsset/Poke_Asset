@@ -23,9 +23,11 @@ async function getToken() {
 }
 
 async function search(params, auth) {
-  const r = await fetchTimeout(`https://api.ebay.com/buy/browse/v1/item_summary/search?${new URLSearchParams(params)}`, {
-    headers: { Authorization: `Bearer ${auth}`, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US', Accept: 'application/json' },
-  }, 20000);
+  const headers = { Authorization: `Bearer ${auth}`, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US', Accept: 'application/json' };
+  // With your Partner Network campaign ID, eBay returns links that already carry your affiliate tracking.
+  const camp = (process.env.EXPO_PUBLIC_EPN_CAMPAIGN_ID || process.env.EPN_CAMPAIGN_ID || '').trim();
+  if (/^\d{6,}$/.test(camp)) headers['X-EBAY-C-ENDUSERCTX'] = `affiliateCampaignId=${camp},affiliateReferenceId=pokeasset`;
+  const r = await fetchTimeout(`https://api.ebay.com/buy/browse/v1/item_summary/search?${new URLSearchParams(params)}`, { headers }, 20000);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const e = new Error((j.errors && j.errors[0] && j.errors[0].message) || `eBay answered ${r.status}`);
@@ -42,11 +44,13 @@ module.exports = async (req, res) => {
     return send(res, 503, { error: 'eBay listings are not set up yet (EBAY_CLIENT_ID and EBAY_CLIENT_SECRET are missing in Vercel).', notConfigured: true });
   }
   const q = req.query || {};
-  const text = String(q.q || '').trim().slice(0, 100);
-  if (!text) return send(res, 400, { error: 'Type what to look for.' });
-  const sorts = { best: '', 'price-low': 'price', 'price-high': '-price', newest: 'newlyListed' };
-  const params = { q: /pok[eé]mon/i.test(text) ? text : `pokemon ${text}`, limit: '24', offset: String(Math.max(0, parseInt(q.offset, 10) || 0)) };
+  const text = String(q.q || '').trim().slice(0, 100) || 'cards'; // empty search = browse what is listed right now
+  const sorts = { best: '', 'price-low': 'price', 'price-high': '-price', newest: 'newlyListed', ending: 'endingSoonest' };
+  const limit = Math.min(50, Math.max(1, parseInt(q.limit, 10) || 24));
+  const params = { q: /pok[eé]mon/i.test(text) ? text : `pokemon ${text}`, limit: String(limit), offset: String(Math.max(0, parseInt(q.offset, 10) || 0)) };
   if (sorts[q.sort]) params.sort = sorts[q.sort];
+  if (q.buy === 'auction') params.filter = 'buyingOptions:{AUCTION}';
+  else if (q.buy === 'bin') params.filter = 'buyingOptions:{FIXED_PRICE}';
   if (q.type === 'cards') params.category_ids = '183454'; // Pokémon individual cards
   try {
     const auth = await getToken();
@@ -69,7 +73,9 @@ module.exports = async (req, res) => {
       sellerFeedback: i.seller ? i.seller.feedbackPercentage : null,
       shipping: i.shippingOptions && i.shippingOptions[0] && i.shippingOptions[0].shippingCost ? Number(i.shippingOptions[0].shippingCost.value) : null,
       buyingOptions: i.buyingOptions || [],
-      url: i.itemWebUrl,
+      url: i.itemAffiliateWebUrl || i.itemWebUrl,
+      endsAt: i.itemEndDate || null,
+      bids: typeof i.bidCount === 'number' ? i.bidCount : null,
     }));
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
     return send(res, 200, { ok: true, items, total: j.total || items.length, fetchedAt: new Date().toISOString() });

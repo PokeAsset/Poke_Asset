@@ -40,3 +40,40 @@ export function findDeals(items: EbayItem[], card: Card, market: number, minBelo
   }
   return out.sort((a, b) => b.belowPct - a.belowPct);
 }
+
+export type GradeKey = 'raw' | 'PSA 10' | 'PSA 9';
+
+/** Fixed-price USD listings of this card, cheapest first. Raw = ungraded single cards; "PSA 10"/"PSA 9" = that slab only. */
+export function lowestFor(items: EbayItem[], card: Card, grade: GradeKey = 'raw'): { item: EbayItem; total: number }[] {
+  const num = numPart(card);
+  const first = card.name.toLowerCase().split(/\s+/)[0];
+  const slab = grade === 'raw' ? null : new RegExp(`\\bpsa\\s*${grade.split(' ')[1]}\\b`, 'i');
+  const lotWords = /\b(lot|lots|bundle|proxy|custom|digital|online|code|sealed|booster|pack|bulk|collection|choose|pick|reprint|replica|fake|orica|metal)\b/i;
+  const out: { item: EbayItem; total: number }[] = [];
+  for (const it of items) {
+    if (it.price == null || it.price <= 0) continue;
+    if (it.currency && it.currency !== 'USD') continue;
+    if (it.buyingOptions.length && !it.buyingOptions.includes('FIXED_PRICE')) continue;
+    const title = it.title.toLowerCase();
+    if (!title.includes(first)) continue;
+    if (num && !new RegExp(`(^|[^0-9a-z])0*${num.replace(/[^a-z0-9]/g, '')}([^0-9a-z]|$)`).test(title)) continue;
+    if (slab) {
+      if (!slab.test(title) || lotWords.test(title)) continue;
+    } else if (SKIP.test(title)) continue;
+    out.push({ item: it, total: it.price + (it.shipping ?? 0) });
+  }
+  return out.sort((a, b) => a.total - b.total);
+}
+
+/** "2h 15m", "3d 4h", "Ended" */
+export function timeLeft(iso?: string | null, now = Date.now()): string {
+  if (!iso) return '';
+  const ms = Date.parse(iso) - now;
+  if (!Number.isFinite(ms)) return '';
+  if (ms <= 0) return 'Ended';
+  const m = Math.floor(ms / 60000);
+  if (m < 60) return `${Math.max(1, m)}m left`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ${m % 60}m left`;
+  return `${Math.floor(h / 24)}d ${h % 24}h left`;
+}

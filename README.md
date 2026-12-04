@@ -134,3 +134,8 @@ Set `EXPO_PUBLIC_EPN_CAMPAIGN_ID` in Vercel to your EPN campaign ID (then redepl
 
 ## eBay account-deletion notice (update 21)
 `api/ebay-deletion.js` answers eBay's verification. Env: EBAY_VERIFICATION_TOKEN, EBAY_DELETION_ENDPOINT (https://pokeasset-nine.vercel.app/api/ebay-deletion).
+
+## eBay tab upgrade (update 22)
+- Opens with live listings (Just listed / Auctions ending soon / Graded PSA 10 / Sealed) and a "Best deals right now" row (listings under market price; wishlist cards first; cached 15 min).
+- Card page: "On eBay right now" (raw, PSA 10, PSA 9 asking prices). Sealed products: "See eBay listings in app".
+- api/ebay.js returns eBay's own affiliate-tracked links when EXPO_PUBLIC_EPN_CAMPAIGN_ID is set.

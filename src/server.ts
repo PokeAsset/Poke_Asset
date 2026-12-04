@@ -354,10 +354,21 @@ export type EbayItem = {
   shipping: number | null;
   buyingOptions: string[];
   url: string;
+  /** auctions: when it ends (ISO) and how many bids */
+  endsAt?: string | null;
+  bids?: number | null;
 };
 
-export async function searchEbay(q: string, sort: string, type: 'all' | 'cards', offset = 0): Promise<{ items: EbayItem[]; total: number }> {
+export async function searchEbay(
+  q: string,
+  sort: string,
+  type: 'all' | 'cards',
+  offset = 0,
+  opts: { buy?: 'auction' | 'bin'; limit?: number } = {},
+): Promise<{ items: EbayItem[]; total: number }> {
   const params = new URLSearchParams({ q, sort, type, offset: String(offset) });
+  if (opts.buy) params.set('buy', opts.buy);
+  if (opts.limit) params.set('limit', String(opts.limit));
   return call<{ items: EbayItem[]; total: number }>(`/api/ebay?${params.toString()}`);
 }
 
@@ -367,7 +378,7 @@ export async function searchEbay(q: string, sort: string, type: 'all' | 'cards',
  */
 export function epnLink(url: string, customId?: string): string {
   const campid = (process.env.EXPO_PUBLIC_EPN_CAMPAIGN_ID ?? '').trim();
-  if (!campid || !/^https:\/\/www\.ebay\.com\//.test(url)) return url;
+  if (!campid || !/^https:\/\/www\.ebay\.com\//.test(url) || /[?&]campid=/.test(url)) return url; // already tracked by eBay
   try {
     const u = new URL(url);
     u.searchParams.set('mkcid', '1');

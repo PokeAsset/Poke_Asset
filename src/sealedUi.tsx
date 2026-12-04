@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
 import { colors, radius } from './theme';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import { Empty, Panel, Select } from './ui';
 import { formatDate, formatMoney } from './api';
 import { ebaySearchUrl, SealedItem, tcgplayerUrl } from './server';
@@ -69,6 +70,7 @@ const Small = ({ text, on, onPress }: { text: string; on?: boolean; onPress: () 
  */
 export function SealedProducts({ items, setName, empty }: { items: SealedItem[]; setName?: string; empty?: string }) {
   const { sealed, addSealed } = useStore();
+  const nav = useNavigation<any>();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [sort, setSort] = useState(SORTS[0]);
@@ -157,6 +159,7 @@ export function SealedProducts({ items, setName, empty }: { items: SealedItem[];
                     <Small text={n > 0 ? `+ Add (${n} owned)` : '+ Add'} on={n > 0} onPress={() => add(p)} />
                     <Small text="Check on TCGplayer" onPress={() => open(tcgplayerUrl(p.name))} />
                     <Small text="Search on eBay" onPress={() => open(ebaySearchUrl(p.name))} />
+                    <Small text="See eBay listings in app" onPress={() => nav.navigate('Tabs', { screen: 'eBay', params: { q: p.name } })} />
                   </View>
                   {openKey === key ? (
                     <View style={{ marginTop: 6 }}>

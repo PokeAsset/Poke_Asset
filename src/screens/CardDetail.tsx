@@ -3,6 +3,7 @@ import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 're
 import { colors, mono, radius, themed } from '../theme';
 import { Btn, Panel, Screen, PageHead } from '../ui';
 import { AdvisorPanel } from '../advisorUi';
+import { EbayPanel } from '../ebayUi';
 import EntryForm from '../EntryForm';
 import { PriceChart, LineSeries } from '../charts';
 import { loadFreshCards } from '../prices';
@@ -275,6 +276,7 @@ export default function CardDetail({ route }: any) {
           </View>
         ))}
       </Panel>
+      <EbayPanel card={card} />
       <AdvisorPanel card={card} />
     </Screen>
   );
