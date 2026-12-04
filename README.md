@@ -131,3 +131,6 @@ Set `EXPO_PUBLIC_EPN_CAMPAIGN_ID` in Vercel to your EPN campaign ID (then redepl
 - **Import / export:** CSV, `src/screens/ImportExport.tsx`.
 - **Daily limits:** `ASSISTANT_DAILY_LIMIT` (default 40) and `VISION_DAILY_LIMIT` (default 20) per visitor. Needs `supabase/app.sql`; without it limits are simply off.
 - Run `supabase/app.sql` once. Not included: push notifications.
+
+## eBay account-deletion notice (update 21)
+`api/ebay-deletion.js` answers eBay's verification. Env: EBAY_VERIFICATION_TOKEN, EBAY_DELETION_ENDPOINT (https://pokeasset-nine.vercel.app/api/ebay-deletion).
