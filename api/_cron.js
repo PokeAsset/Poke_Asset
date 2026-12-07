@@ -27,3 +27,9 @@ module.exports = { authorized, query: (req) => {
   if (req.url && req.url.includes('?') && !Object.keys(q).length) q = Object.fromEntries(new URLSearchParams(req.url.split('?')[1]));
   return q;
 } };
+
+
+
+
+
+
