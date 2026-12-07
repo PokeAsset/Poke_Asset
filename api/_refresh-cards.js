@@ -43,19 +43,32 @@ module.exports = async (req, res) => {
     const headers = process.env.POKEMONTCG_API_KEY ? { 'X-Api-Key': process.env.POKEMONTCG_API_KEY } : {};
     let saved = 0;
     let stopped = '';
-    for (let i = 0; i < wanted.length; i += 20) {
+    for (let i = 0; i < wanted.length; i += 10) {
       if (Date.now() - started > MAX_MS) { stopped = 'time limit for one run; the rest are refreshed next time'; break; }
-      const chunk = wanted.slice(i, i + 20).filter((id) => /^[A-Za-z0-9._-]+$/.test(id));
+      const chunk = wanted.slice(i, i + 10).filter((id) => /^[A-Za-z0-9._-]+$/.test(id));
       if (!chunk.length) continue;
       const params = new URLSearchParams({ q: chunk.map((id) => `id:"${id}"`).join(' OR '), pageSize: '250', select: SELECT });
-      try {
-        const r = await fetchTimeout(`https://api.pokemontcg.io/v2/cards?${params}`, { headers }, 20000);
-        if (!r.ok) { stopped = `pokemontcg.io answered ${r.status}`; if (r.status === 429 || r.status === 401 || r.status === 403) break; continue; }
-        const j = await r.json();
-        saved += await cache.saveCards(j.data || []);
-      } catch (e) {
-        stopped = e.message || 'catalog error';
+      let done = false;
+      for (let attempt = 0; attempt < 3 && !done; attempt++) {
+        if (Date.now() - started > MAX_MS) break;
+        try {
+          const r = await fetchTimeout(`https://api.pokemontcg.io/v2/cards?${params}`, { headers }, 15000);
+          if (r.ok) {
+            const j = await r.json();
+            saved += await cache.saveCards(j.data || []);
+            done = true;
+            stopped = '';
+          } else {
+            stopped = `pokemontcg.io answered ${r.status}`;
+            if (r.status === 429 || r.status === 401 || r.status === 403) break;
+            await new Promise((ok) => setTimeout(ok, 1500 * (attempt + 1))); // 5xx: wait and try again
+          }
+        } catch (e) {
+          stopped = e.code === 'timeout' ? 'pokemontcg.io was too slow' : e.message || 'catalog error';
+          await new Promise((ok) => setTimeout(ok, 1500 * (attempt + 1)));
+        }
       }
+      if (!done && /\b(429|401|403)\b/.test(stopped)) break;
     }
     const result = { ok: true, users, cardsWanted: wanted.length, cardsSaved: saved, stopped, at: new Date().toISOString() };
     await cache.setMeta('cards_refresh', result).catch(() => {});
