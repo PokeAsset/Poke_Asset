@@ -2,7 +2,7 @@
   "buildCommand": "npx expo export --platform web",
   "outputDirectory": "dist",
   "crons": [
-    { "path": "/api/refresh-cards", "schedule": "0 10 * * *" },
+    { "path": "/api/refresh?part=cards", "schedule": "0 10 * * *" },
     { "path": "/api/refresh", "schedule": "0 11 * * *" }
   ],
   "functions": {
@@ -13,6 +13,11 @@
     { "source": "/manifest.webmanifest", "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }] }
   ],
   "rewrites": [
+    { "source": "/api/track", "destination": "/api/misc" },
+    { "source": "/api/feedback", "destination": "/api/misc" },
+    { "source": "/api/cardprices", "destination": "/api/misc" },
+    { "source": "/api/ebay-deletion", "destination": "/api/misc" },
+    { "source": "/api/refresh-cards", "destination": "/api/refresh?part=cards" },
     {
       "source": "/((?!api/).*)",
       "destination": "/index.html"

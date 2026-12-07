@@ -17,6 +17,10 @@ async function setNames() {
 }
 
 module.exports = async (req, res) => {
+  // /api/refresh-cards (or ?part=cards) is the daily card-price job; it lives in _refresh-cards.js to stay under the 12-function limit.
+  if (/refresh-cards/.test(String(req.url || '').split('?')[0]) || (req.query && req.query.part === 'cards') || /[?&]part=cards\b/.test(String(req.url || ''))) {
+    return require('./_refresh-cards')(req, res);
+  }
   const secret = String(process.env.CRON_SECRET || '').trim();
   if (!secret) return send(res, 503, { error: 'Set CRON_SECRET in Vercel first.' });
   let q = req.query || {};
