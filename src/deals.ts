@@ -15,6 +15,15 @@ export type Deal = {
   warn: boolean;
 };
 
+
+/** Titles often print "3/70". If the set's printed total is known and the title shows a different total, it is another set's card. */
+const sameSetTotal = (title: string, card: Card): boolean => {
+  const total = (card.set as any)?.printedTotal;
+  if (!total) return true;
+  const m = title.match(/\b(\d{1,3})\s*\/\s*(\d{1,3})\b/);
+  return !m || Number(m[2]) === Number(total);
+};
+
 const numPart = (c: Card) => String(c.number ?? '').split('/')[0].replace(/^0+/, '').toLowerCase();
 
 /**
@@ -33,6 +42,7 @@ export function findDeals(items: EbayItem[], card: Card, market: number, minBelo
     if (SKIP.test(title)) continue;
     if (/\bgraded\b/i.test(it.condition ?? '')) continue; // eBay itself says this is a graded card ("Ungraded" is fine)
     if (!title.includes(first)) continue;
+    if (!sameSetTotal(title, card)) continue;
     if (num && !new RegExp(`(^|[^0-9a-z])0*${num.replace(/[^a-z0-9]/g, '')}([^0-9a-z]|$)`).test(title)) continue;
     const total = it.price + (it.shipping ?? 0);
     const belowPct = (market - total) / market;
@@ -57,6 +67,7 @@ export function lowestFor(items: EbayItem[], card: Card, grade: GradeKey = 'raw'
     if (it.buyingOptions.length && !it.buyingOptions.includes('FIXED_PRICE')) continue;
     const title = it.title.toLowerCase();
     if (!title.includes(first)) continue;
+    if (!sameSetTotal(title, card)) continue;
     if (num && !new RegExp(`(^|[^0-9a-z])0*${num.replace(/[^a-z0-9]/g, '')}([^0-9a-z]|$)`).test(title)) continue;
     if (slab) {
       if (!slab.test(title) || lotWords.test(title)) continue;
