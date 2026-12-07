@@ -1,11 +1,12 @@
 // Scheduled price refresh (Vercel cron calls this once a day). It walks through every set, a few at a time,
-// saving sealed-product prices into Supabase. When a full pass is done it waits 14 days before starting the next.
+// saving sealed-product prices into Supabase. When a full pass is done it waits REFRESH_EVERY_DAYS (default 14) days before starting the next.
 const { send, fetchTimeout } = require('./_util');
 const cache = require('./_cache');
 const { PROVIDERS } = require('./_providers');
 
 const DAY = 86400000;
-const EVERY_DAYS = 14;
+// Days to wait after a full pass. 14 suits PokeTrace's free plan (100 requests a day); set REFRESH_EVERY_DAYS=1 on a paid plan for daily.
+const EVERY_DAYS = Number(process.env.REFRESH_EVERY_DAYS) || 14;
 
 async function setNames() {
   const h = process.env.POKEMONTCG_API_KEY ? { 'X-Api-Key': process.env.POKEMONTCG_API_KEY } : {};

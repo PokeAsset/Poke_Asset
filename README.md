@@ -139,3 +139,8 @@ Set `EXPO_PUBLIC_EPN_CAMPAIGN_ID` in Vercel to your EPN campaign ID (then redepl
 - Opens with live listings (Just listed / Auctions ending soon / Graded PSA 10 / Sealed) and a "Best deals right now" row (listings under market price; wishlist cards first; cached 15 min).
 - Card page: "On eBay right now" (raw, PSA 10, PSA 9 asking prices). Sealed products: "See eBay listings in app".
 - api/ebay.js returns eBay's own affiliate-tracked links when EXPO_PUBLIC_EPN_CAMPAIGN_ID is set.
+
+## Daily price updates (update 23)
+- `vercel.json` crons: `/api/refresh-cards` at 10:00 UTC and `/api/refresh` (sealed) at 11:00 UTC. Edit the schedule to change the time (UTC).
+- `api/refresh-cards.js` refreshes every card in saved collections/wishlists/alerts into Supabase `card_prices` (run `supabase/daily.sql` once). `api/cardprices.js` serves them; the app reads them first.
+- Sealed prices: `REFRESH_EVERY_DAYS` (default 14; set 1 on a paid PokeTrace plan).

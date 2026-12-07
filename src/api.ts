@@ -163,12 +163,32 @@ export async function searchCards(text: string): Promise<Card[]> {
   return query(q, 24);
 }
 
-/** Fetch the latest copy of specific cards by their catalog ids. */
+/**
+ * Fetch the latest copy of specific cards by their catalog ids. Uses the copies the server refreshes every day
+ * (/api/cardprices) when they are fresh, and reads only the remaining cards live from the catalog.
+ */
 export async function fetchCardsByIds(ids: string[]): Promise<Card[]> {
   const unique = Array.from(new Set(ids));
   const out: Card[] = [];
-  for (let i = 0; i < unique.length; i += 20) {
-    const chunk = unique.slice(i, i + 20);
+  const got = new Set<string>();
+  for (let i = 0; i < unique.length; i += 50) {
+    try {
+      const r = await fetchTimeout(`${SITE}/api/cardprices?ids=${encodeURIComponent(unique.slice(i, i + 50).join(','))}`, 10000);
+      if (!r.ok) continue;
+      const j = await r.json().catch(() => null);
+      for (const c of (j && Array.isArray(j.data) ? j.data : []) as Card[]) {
+        if (c && c.id && !got.has(c.id)) {
+          got.add(c.id);
+          out.push(c);
+        }
+      }
+    } catch {
+      // no saved copies: read live below
+    }
+  }
+  const rest = unique.filter((id) => !got.has(id));
+  for (let i = 0; i < rest.length; i += 20) {
+    const chunk = rest.slice(i, i + 20);
     const q = chunk.map((id) => `id:"${id}"`).join(' OR ');
     const part = await query(q, 250);
     out.push(...part);
