@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, mono, radius, themed } from '../theme';
 import { Btn, Panel, Screen, PageHead } from '../ui';
+import { AdvisorPanel } from '../advisorUi';
+import { EbayPanel } from '../ebayUi';
 import EntryForm from '../EntryForm';
 import { PriceChart, LineSeries } from '../charts';
 import { loadFreshCards } from '../prices';
 import { fetchGraded } from '../server';
 import { useNavigation } from '@react-navigation/native';
 import { Card } from '../types';
-import { formatDate, formatMoney, marketPrice, priceDetail, variantList } from '../api';
+import { ebaySearchUrl } from '../server';
+import { cardTcgplayerUrl, formatDate, formatMoney, marketPrice, priceDetail, variantList } from '../api';
 import { Chip } from '../ui';
 import { useStore } from '../store';
 
@@ -44,7 +47,7 @@ export function CardRow({
           {card.tcgplayer?.updatedAt ? ` · updated ${formatDate(card.tcgplayer.updatedAt)}` : ''}
         </Text>
       </View>
-      <Text style={r.price}>{formatMoney(marketPrice(card))}</Text>
+      {marketPrice(card) != null ? <Text style={r.price}>{formatMoney(marketPrice(card))}</Text> : <Text style={[r.price, { color: colors.muted, fontSize: 12, fontWeight: '600' }]}>No price yet</Text>}
       {right}
     </Pressable>
   );
@@ -179,6 +182,8 @@ export default function CardDetail({ route }: any) {
           disabled={busy}
           onPress={refreshNow}
         />
+        <Btn icon="open-outline" label="Check price on TCGplayer" onPress={() => Linking.openURL(cardTcgplayerUrl(card)).catch(() => {})} />
+        <Btn icon="open-outline" label="Search on eBay" onPress={() => Linking.openURL(ebaySearchUrl(`${card.name} ${(card.number ?? '').split('/')[0]}`)).catch(() => {})} />
         {liveMsg.map((m) => (
           <Text key={m} style={{ color: colors.muted, fontSize: 14 }}>
             {m}
@@ -271,6 +276,8 @@ export default function CardDetail({ route }: any) {
           </View>
         ))}
       </Panel>
+      <EbayPanel card={card} auto={marketPrice(card) == null} />
+      <AdvisorPanel card={card} />
     </Screen>
   );
 }
@@ -301,10 +308,3 @@ const r = themed(() => StyleSheet.create({
     fontSize: 16,
   },
 }));
-
-
-
-
-
-
-
