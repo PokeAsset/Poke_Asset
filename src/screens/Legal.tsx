@@ -33,7 +33,7 @@ const PRIVACY: Section[] = [
       'To keep the service safe and working, for example limiting abuse and fixing errors. We count daily assistant and scan use per visitor, using a one-way scrambled form of your network address, to keep costs under control.',
       'To learn which screens are used, we record anonymous events (the screen name and a random id made on your device). No names, emails or card details are included.',
       'To keep prices fresh, once a day our server reads the card ids (not names or emails) in saved collections, wishlists and alerts and refreshes those cards.',
-      'If you send feedback, we store the message and the email you choose to add.',
+      'If you send feedback, we store the message and the email you choose to add. We may copy it into a spreadsheet that only the app owner can open.',
       'We do not sell your personal information.',
     ],
   },

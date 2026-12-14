@@ -1,10 +1,11 @@
 // One serverless function for the small endpoints (Vercel's free plan allows only 12 functions per project).
-// vercel.json rewrites /api/track, /api/feedback, /api/cardprices and /api/ebay-deletion to here.
+// vercel.json rewrites /api/track, /api/feedback, /api/feedback-export, /api/cardprices and /api/ebay-deletion to here.
 const { send } = require('./_util');
 
 const ROUTES = {
   track: './_track',
   feedback: './_feedback',
+  'feedback-export': './_feedback-export',
   cardprices: './_cardprices',
   'ebay-deletion': './_ebay-deletion',
 };

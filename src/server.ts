@@ -214,14 +214,12 @@ export async function identifySealed(photo: PhotoData): Promise<SealedGuess> {
   return (await post<{ result: SealedGuess }>('/api/vision', { task: 'sealed', images: [img(photo)] })).result;
 }
 
+/** What the photo reader saw (observations only). The grade itself is worked out by src/psaModel.ts. */
 export type GradeRead = {
-  centering?: { front?: string; back?: string | null; note?: string };
-  corners?: { score?: number; note?: string };
-  edges?: { score?: number; note?: string };
-  surface?: { score?: number; note?: string };
-  psaProbabilities?: Record<string, number>;
-  psaLow?: number;
-  psaHigh?: number;
+  centering?: { front?: any; back?: any; note?: string };
+  corners?: Record<string, any>;
+  edges?: Record<string, any>;
+  surface?: Record<string, any>;
   confidence?: number;
   cannotJudge?: string[];
   summary?: string;

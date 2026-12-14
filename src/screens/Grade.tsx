@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Text, TextInput, View } from 'react-native';
 import { colors, mono, radius } from '../theme';
 import { Btn, Body, Eyebrow, Loading, PageHead, PhotoSlot, Panel, Screen, SearchBox, usePhoto } from '../ui';
 import { formatMoney, formatSigned, marketPrice } from '../api';
 import { fetchGraded, gradePhotos, GradeRead } from '../server';
-import { GradePrices, normalizeOdds, worthGrading } from '../gradeMath';
+import { GradePrices, worthGrading } from '../gradeMath';
+import { Borders, estimate, observationFromRead, ratioText, worstShare } from '../psaModel';
+import FeedbackBox from '../FeedbackBox';
 import { useStore } from '../store';
 import { Card } from '../types';
 import { useCardSearch } from './Home';
@@ -45,6 +47,29 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
+function Num({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <View style={{ flex: 1, gap: 4 }}>
+      <Text style={{ color: colors.muted, fontSize: 13 }}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        keyboardType="decimal-pad"
+        placeholder="0"
+        placeholderTextColor={colors.muted}
+        style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 10, color: colors.text, fontSize: 16 }}
+      />
+    </View>
+  );
+}
+
+const faceBorders = (f: { l: string; r: string; t: string; b: string }): Borders | null => {
+  const v = [f.l, f.r, f.t, f.b].map((x) => (x.trim() === '' ? NaN : Number(x)));
+  return v.some((x) => isNaN(x) || x < 0) ? null : { left: v[0], right: v[1], top: v[2], bottom: v[3] };
+};
+
+const gradeColor = (g: number) => (g >= 9 ? colors.green : g >= 7 ? colors.amber : colors.red);
+
 export default function Grade({ route }: any) {
   const { extras, setExtras } = useStore();
   const front = usePhoto();
@@ -55,6 +80,8 @@ export default function Grade({ route }: any) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [read, setRead] = useState<GradeRead | null>(null);
+  const [mf, setMf] = useState({ l: '', r: '', t: '', b: '' });
+  const [mb, setMb] = useState({ l: '', r: '', t: '', b: '' });
 
   const search = useCardSearch();
   const [card, setCard] = useState<Card | null>(route?.params?.card ?? null);
@@ -124,7 +151,18 @@ export default function Grade({ route }: any) {
     }
   };
 
-  const odds = normalizeOdds(read?.psaProbabilities);
+  const closeupCount = closeups.filter((c) => !!c.photo).length;
+  const mfKey = JSON.stringify([mf, mb]);
+  const aiObs = useMemo(() => (read ? observationFromRead(read, closeupCount) : null), [read, closeupCount]);
+  const est = useMemo(() => {
+    if (!read) return null;
+    const measured = { front: faceBorders(mf), back: faceBorders(mb) };
+    return estimate(observationFromRead(read, closeupCount, measured));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [read, closeupCount, mfKey]);
+  const odds = est?.odds ?? null;
+  const measuredNow = !!(faceBorders(mf) || faceBorders(mb));
+  const aiFront = ratioText(worstShare(aiObs?.front ?? null));
   const gp: GradePrices = {
     raw: toNum(prices.raw),
     psa10: toNum(prices.p10),
@@ -137,22 +175,12 @@ export default function Grade({ route }: any) {
   const verdictText = { worth: 'Worth grading', marginal: 'Marginal — small expected gain', not: 'Not worth grading' };
   const verdictColor = (v: 'worth' | 'marginal' | 'not') => (v === 'worth' ? colors.green : v === 'marginal' ? colors.amber : colors.red);
 
-  const sub = (label: string, note?: string, score?: number) => (
-    <View key={label} style={{ gap: 2 }}>
-      <Text style={{ color: colors.text, fontSize: 16 }}>
-        {label}
-        {score != null ? ` · ${score}/10` : ''}
-      </Text>
-      {note ? <Text style={{ color: colors.muted, lineHeight: 20 }}>{note}</Text> : null}
-    </View>
-  );
-
   return (
     <Screen>
       <PageHead
         eyebrow="PokéGrade AI"
         title="Estimate a grade before you submit"
-        text="Upload the front and back of one card. The AI describes centering, corners, edges and surface, gives odds for each PSA grade, and then tells you if grading it is likely to make money."
+        text="Upload the front and back of one card. The app lists what it can see in centering, corners, edges and surface, then works out a PSA-style grade from PSA's published grading standards, and tells you if grading it is likely to make money."
       />
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Panel style={{ flex: 1, padding: 14 }}>
@@ -196,34 +224,114 @@ export default function Grade({ route }: any) {
       {busy ? <Loading /> : null}
       {error ? <Text style={{ color: colors.red, lineHeight: 22 }}>{error}</Text> : null}
 
-      {read ? (
-        <Panel style={{ gap: 12 }}>
-          <Eyebrow>Estimate</Eyebrow>
-          <Text style={{ color: colors.text, fontSize: 26, fontWeight: '800' }}>
-            PSA {read.psaLow ?? '?'}
-            {read.psaHigh && read.psaHigh !== read.psaLow ? `–${read.psaHigh}` : ''}
-          </Text>
-          {read.confidence != null ? <Text style={{ color: colors.muted }}>Confidence {pct(read.confidence)}</Text> : null}
-          {read.summary ? <Text style={{ color: colors.text, lineHeight: 22 }}>{read.summary}</Text> : null}
-          {sub('Centering', [read.centering?.front && `front ${read.centering.front}`, read.centering?.back && `back ${read.centering.back}`, read.centering?.note].filter(Boolean).join(' · '))}
-          {sub('Corners', read.corners?.note, read.corners?.score)}
-          {sub('Edges', read.edges?.note, read.edges?.score)}
-          {sub('Surface', read.surface?.note, read.surface?.score)}
-          {odds ? (
-            <Text style={{ color: colors.muted }}>
-              Odds: PSA 10 {pct(odds.g10)} · PSA 9 {pct(odds.g9)} · PSA 8 {pct(odds.g8)} · PSA 7 {pct(odds.g7)} · lower {pct(odds.low)}
+      {read && est ? (
+        <>
+          <Panel style={{ gap: 14 }} border={gradeColor(est.grade)}>
+            <Eyebrow>PSA-style estimate</Eyebrow>
+            <Text style={{ color: gradeColor(est.grade), fontSize: 34, fontWeight: '800' }}>Most likely PSA {est.grade}</Text>
+            <Text style={{ color: colors.text, fontSize: 16 }}>
+              {est.low === est.high ? `Very likely PSA ${est.low}.` : `Probably between PSA ${est.low} and PSA ${est.high} (about 8 in 10 chance).`}
             </Text>
-          ) : null}
-          {read.cannotJudge?.length ? (
-            <Text style={{ color: colors.muted, lineHeight: 20 }}>Photos cannot show: {read.cannotJudge.join(', ')}.</Text>
-          ) : null}
-          <Text style={{ color: colors.muted, fontSize: 13 }}>
-            This is an AI estimate from photos, not a PSA decision. Treat the odds as rough.
-          </Text>
-        </Panel>
+            {read.summary ? <Text style={{ color: colors.muted, lineHeight: 22 }}>{read.summary}</Text> : null}
+            <View style={{ gap: 8 }}>
+              {([
+                ['PSA 10', est.odds.g10],
+                ['PSA 9', est.odds.g9],
+                ['PSA 8', est.odds.g8],
+                ['PSA 7', est.odds.g7],
+                ['PSA 6 or lower', est.odds.low],
+              ] as [string, number][]).map(([label, v]) => (
+                <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Text style={{ color: colors.text, width: 110, fontSize: 15 }}>{label}</Text>
+                  <View style={{ flex: 1, height: 12, borderRadius: 6, backgroundColor: colors.border, overflow: 'hidden' }}>
+                    <View style={{ width: `${Math.max(v > 0 ? 2 : 0, Math.round(v * 100))}%`, height: 12, backgroundColor: colors.gold }} />
+                  </View>
+                  <Text style={{ color: colors.text, width: 44, textAlign: 'right', fontFamily: mono }}>{pct(v)}</Text>
+                </View>
+              ))}
+            </View>
+          </Panel>
+
+          <Panel style={{ gap: 12 }}>
+            <Eyebrow>How each part scored</Eyebrow>
+            <Text style={{ color: colors.muted, lineHeight: 20 }}>
+              PSA grades by the weakest part, so the grade can be no higher than the lowest score here.
+            </Text>
+            {est.parts.map((p) => (
+              <View key={p.key} style={{ gap: 3 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ color: colors.text, fontSize: 17, fontWeight: '600' }}>
+                    {p.label}
+                    {p.limiting ? '  ·  holding it back' : ''}
+                  </Text>
+                  <Text style={{ color: gradeColor(p.cap), fontSize: 17, fontWeight: '800' }}>PSA {p.cap} or lower</Text>
+                </View>
+                <Text style={{ color: colors.muted, lineHeight: 20 }}>{p.detail}</Text>
+              </View>
+            ))}
+            {est.centering.frontShare == null ? (
+              <Text style={{ color: colors.amber, lineHeight: 20 }}>
+                Centering could not be read from the photo, so it is treated as uncertain. Measure it below to firm this up.
+              </Text>
+            ) : null}
+            {est.nextUp.length ? (
+              <View style={{ gap: 6, marginTop: 4 }}>
+                <Text style={{ color: colors.text, fontWeight: '700' }}>To reach PSA {Math.min(10, est.asSeen + 1)}:</Text>
+                {est.nextUp.map((t) => (
+                  <Text key={t} style={{ color: colors.muted, lineHeight: 20 }}>
+                    • {t}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+            {read.cannotJudge?.length ? (
+              <Text style={{ color: colors.muted, lineHeight: 20 }}>Photos cannot show: {read.cannotJudge.join(', ')}. That widens the range above.</Text>
+            ) : null}
+          </Panel>
+
+          <Panel style={{ gap: 12 }}>
+            <Eyebrow>Measure the centering (optional, more exact)</Eyebrow>
+            <Text style={{ color: colors.muted, lineHeight: 21 }}>
+              A photo is a rough way to judge centering. For a sharper result, measure the printed border on each side with a ruler (millimetres) or in a photo editor. Any unit works if you use the same one for all four sides.
+              {aiFront ? ` The photo reading was ${aiFront} on the front.` : ''}
+            </Text>
+            <Text style={{ color: colors.text, fontWeight: '700' }}>Front</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Num label="Left" value={mf.l} onChange={(v) => setMf({ ...mf, l: v })} />
+              <Num label="Right" value={mf.r} onChange={(v) => setMf({ ...mf, r: v })} />
+              <Num label="Top" value={mf.t} onChange={(v) => setMf({ ...mf, t: v })} />
+              <Num label="Bottom" value={mf.b} onChange={(v) => setMf({ ...mf, b: v })} />
+            </View>
+            <Text style={{ color: colors.text, fontWeight: '700' }}>Back (optional)</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Num label="Left" value={mb.l} onChange={(v) => setMb({ ...mb, l: v })} />
+              <Num label="Right" value={mb.r} onChange={(v) => setMb({ ...mb, r: v })} />
+              <Num label="Top" value={mb.t} onChange={(v) => setMb({ ...mb, t: v })} />
+              <Num label="Bottom" value={mb.b} onChange={(v) => setMb({ ...mb, b: v })} />
+            </View>
+            {measuredNow ? (
+              <Text style={{ color: colors.green, lineHeight: 20 }}>
+                Using your measurements: front {est.centering.front ?? '—'}
+                {est.centering.back ? `, back ${est.centering.back}` : ''}. The estimate above has updated.
+              </Text>
+            ) : null}
+          </Panel>
+
+          <Panel style={{ gap: 8 }}>
+            <Eyebrow>How this is worked out</Eyebrow>
+            <Text style={{ color: colors.muted, lineHeight: 21 }}>
+              Centering uses PSA's published limits (about 55/45 front and 75/25 back for a 10, 60/40 to 65/35 for a 9, 70/30 for an 8, and so on). Corners, edges and surface follow PSA's written standards, for example "slightest fraying on one or two corners" is an 8. The weakest part sets the grade, except that strong corners and print can offset marginal centering in the lower half of the scale, as PSA says.
+            </Text>
+            <Text style={{ color: colors.muted, lineHeight: 21 }}>
+              PSA's graders are people and it publishes no formula, so this is an estimate built from its written standards. It has not been checked against real PSA results yet, and photos hide flaws, which is why you get odds and not one number. It is not a PSA decision.
+            </Text>
+          </Panel>
+
+          <FeedbackBox page="Grade" context={`estimate PSA ${est.grade} (${est.low}-${est.high})`} title="Was this estimate right?" ask="If you already know what PSA gave this card, tell us in the note. It helps make the grader better." />
+        </>
       ) : null}
 
-      {read && odds ? (
+      {read && est ? (
         <Panel style={{ gap: 12 }}>
           <Eyebrow>Is it worth grading?</Eyebrow>
           {card ? (
@@ -295,7 +403,7 @@ export default function Grade({ route }: any) {
                 </Text>
               ) : null}
               <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
-                Expected value uses the AI’s rough odds and recent sale prices. It is a guide, not a guarantee or financial advice.
+                Expected value uses the estimated odds above and recent sale prices. It is a guide, not a guarantee or financial advice.
               </Text>
             </>
           )}

@@ -144,3 +144,9 @@ Set `EXPO_PUBLIC_EPN_CAMPAIGN_ID` in Vercel to your EPN campaign ID (then redepl
 - `vercel.json` crons: `/api/refresh-cards` at 10:00 UTC and `/api/refresh` (sealed) at 11:00 UTC. Edit the schedule to change the time (UTC).
 - `api/refresh-cards.js` refreshes every card in saved collections/wishlists/alerts into Supabase `card_prices` (run `supabase/daily.sql` once). `api/cardprices.js` serves them; the app reads them first.
 - Sealed prices: `REFRESH_EVERY_DAYS` (default 14; set 1 on a paid PokeTrace plan).
+
+## PokéGrade, feedback and Excel (update 31)
+- `src/psaModel.ts`: the grading engine. Centering uses PSA's published ratios; corners, edges and surface follow PSA's written standards; the weakest part sets the grade. The photo reader (`api/vision.js`, task `grade`) now only reports what it sees. It does not guess a grade.
+- Feedback: floating button on every screen, a Home card, a highlighted menu entry, and a thumbs up/down box under each grade estimate.
+- Excel, option 1 (no extra licence): set `FEEDBACK_EXPORT_KEY` in Vercel, then in Excel use Data > Get Data > From Web with `https://pokeasset-nine.vercel.app/api/feedback-export?key=YOURKEY`. Refresh any time.
+- Excel, option 2 (needs Power Automate Premium or Zapier/Make): set `EXCEL_WEBHOOK_URL` to the flow's address. Each new message is posted as JSON {received, type, message, contact, screen}.

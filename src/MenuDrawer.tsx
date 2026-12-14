@@ -83,6 +83,16 @@ export default function MenuDrawer({ navigation }: { navigation: any }) {
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 10 }}>
+            <Pressable
+              style={[d.item, { borderWidth: 1.5, borderColor: colors.gold, borderRadius: 14, paddingHorizontal: 12, marginBottom: 18 }]}
+              onPress={() => {
+                close();
+                navigation.navigate('Feedback', { from: 'Menu' });
+              }}
+            >
+              <Ionicons name="chatbubble-ellipses" size={24} color={colors.gold} />
+              <Text style={[d.itemText, { fontWeight: '700' }]}>Send feedback</Text>
+            </Pressable>
             {MENU.map((g) => (
               <View key={g.section} style={{ marginBottom: 14 }}>
                 <Text style={d.section}>{g.section.toUpperCase()}</Text>

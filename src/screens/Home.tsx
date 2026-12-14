@@ -196,6 +196,17 @@ export default function Home() {
             )}
           </View>
 
+          <Pressable onPress={() => nav.navigate('Feedback', { from: 'Home' })} style={[h.tool, { borderColor: colors.gold, borderWidth: 1.5 }]}>
+            <View style={h.toolIcon}>
+              <Ionicons name="chatbubble-ellipses" size={24} color={colors.gold} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={h.toolTitle}>Tell me what to fix or add</Text>
+              <Text style={h.toolSub}>Found a bug or have an idea? It takes 20 seconds.</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color={colors.gold} />
+          </Pressable>
+
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
             <View>
               <Text style={h.sectionTitle}>Most valuable in the catalog</Text>

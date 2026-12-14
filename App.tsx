@@ -25,6 +25,7 @@ import MyOrders from './src/screens/MyOrders';
 import EbayListings from './src/screens/EbayListings';
 import Legal from './src/screens/Legal';
 import Feedback from './src/screens/Feedback';
+import FeedbackFab from './src/FeedbackFab';
 import ImportExport from './src/screens/ImportExport';
 import InstallHint from './src/InstallHint';
 import { track, trackScreen } from './src/analytics';
@@ -88,6 +89,7 @@ const MODE_KEY = 'pokeasset.theme';
 export default function App() {
   const [mode, setMode] = useState<Mode | null>(null);
   const navState = useRef<any>(undefined);
+  const [current, setCurrent] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     (async () => {
@@ -138,8 +140,15 @@ export default function App() {
             theme={navTheme}
             ref={rootRef}
             initialState={navState.current}
-            onReady={() => track('app_open')}
-            onStateChange={() => trackScreen(rootRef.getCurrentRoute()?.name)}
+            onReady={() => {
+              track('app_open');
+              setCurrent(rootRef.getCurrentRoute()?.name);
+            }}
+            onStateChange={() => {
+              const name = rootRef.getCurrentRoute()?.name;
+              trackScreen(name);
+              setCurrent(name);
+            }}
           >
             <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
             <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
@@ -171,6 +180,7 @@ export default function App() {
             </Stack.Navigator>
             <MenuDrawer navigation={drawerNav} />
             <InstallHint />
+            <FeedbackFab route={current} onPress={() => rootRef.isReady() && rootRef.navigate('Feedback', { from: current })} />
           </NavigationContainer>
         </CloudProvider>
         </StoreProvider>

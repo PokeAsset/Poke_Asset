@@ -12,14 +12,22 @@ const PROMPTS = {
     'Return JSON: {"productName": string, "setName": string|null, "productType": string|null, "language": string|null, ' +
     '"confidence": number 0-1, "notes": string}. If unreadable or not a Pokémon product, return {"productName": null, "confidence": 0, "notes": "why"}. Never invent a product.',
   grade:
-    'You are a careful trading-card grading assistant. From the photos (front first, then back, then optional close-ups) estimate condition. ' +
-    'Be conservative: photos cannot show everything. Return JSON: ' +
-    '{"centering": {"front": string like "55/45", "back": string|null, "note": string}, ' +
-    '"corners": {"score": number 1-10, "note": string}, "edges": {"score": number 1-10, "note": string}, ' +
-    '"surface": {"score": number 1-10, "note": string}, ' +
-    '"psaProbabilities": {"10": number, "9": number, "8": number, "7": number, "6OrLower": number} (sum to 1), ' +
-    '"psaLow": integer, "psaHigh": integer, "confidence": number 0-1, ' +
-    '"cannotJudge": [string], "summary": string}.',
+    'You are a careful trading-card condition inspector. The photos are the front, then the back, then optional close-ups. ' +
+    'Do NOT guess a grade. Only report what you can SEE, in the fixed categories below. Be conservative: if you cannot see something clearly, ' +
+    'do not call it perfect; put it in "unclear" or in cannotJudge. ' +
+    'Corners: classify each of the 4 corners (use the worse of front and back) as sharp (perfect), touch (a very slight touch of white or wear), ' +
+    'fray (visible fraying or whitening), round (visibly rounded), heavy (heavily worn or bent), or unclear (cannot see). The five counts must add up to 4. ' +
+    'Edges: classify each of the 4 edges as clean, speck (one tiny white speck), whitening (visible whitening along part of it), chip (chipped paint or cardboard), rough (rough or damaged), or unclear. The counts must add up to 4. ' +
+    'Centering: estimate the width of the printed border on each side of the FRONT (left, right, top, bottom) in any one consistent unit (for example pixels in the photo), and the same for the BACK. ' +
+    'If a face is not visible or the card is photographed at a steep angle, use null for it. ' +
+    'Surface: scratches none|hairline|light|several|heavy; printLines none|faint|clear; dents none|minor|clear; creases none|light|heavy; ' +
+    'stains none|minor|clear; gloss full|slight_loss|noticeable_loss|mostly_gone; backWhitening none|minor|clear. ' +
+    'Return JSON only: {"centering": {"front": {"left": number, "right": number, "top": number, "bottom": number}|null, ' +
+    '"back": {"left": number, "right": number, "top": number, "bottom": number}|null, "note": string}, ' +
+    '"corners": {"sharp": number, "touch": number, "fray": number, "round": number, "heavy": number, "unclear": number, "note": string}, ' +
+    '"edges": {"clean": number, "speck": number, "whitening": number, "chip": number, "rough": number, "unclear": number, "note": string}, ' +
+    '"surface": {"scratches": string, "printLines": string, "dents": string, "creases": string, "stains": string, "gloss": string, "backWhitening": string, "note": string}, ' +
+    '"confidence": number 0-1 (how clearly the photos show the card), "cannotJudge": [string naming any of centering, corners, edges, surface you could not judge], "summary": string (two sentences, plain words)}.',
 };
 
 module.exports = async (req, res) => {

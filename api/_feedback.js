@@ -15,14 +15,33 @@ module.exports = async (req, res) => {
     base = new URL(process.env.SUPABASE_URL || '').origin;
   } catch {}
   const key = process.env.SUPABASE_SERVICE_KEY || '';
-  if (!base || !key) return send(res, 503, { error: 'Feedback is not set up yet (the server needs SUPABASE_URL and SUPABASE_SERVICE_KEY).', notConfigured: true });
-  try {
-    const headers = { apikey: key, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
-    if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
-    const r = await fetchTimeout(`${base}/rest/v1/feedback`, { method: 'POST', headers, body: JSON.stringify({ kind, message, contact, page }) }, 8000);
-    if (!r.ok) return send(res, 502, { error: 'Could not save your feedback. Run supabase/app.sql in Supabase first.' });
-  } catch {
-    return send(res, 502, { error: 'Could not save your feedback. Try again.' });
+  const hook = String(process.env.EXCEL_WEBHOOK_URL || '').trim();
+  const haveDb = !!(base && key);
+  if (!haveDb && !hook) return send(res, 503, { error: 'Feedback is not set up yet (the server needs SUPABASE_URL and SUPABASE_SERVICE_KEY).', notConfigured: true });
+  let saved = false;
+  if (haveDb) {
+    try {
+      const headers = { apikey: key, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
+      if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
+      const r = await fetchTimeout(`${base}/rest/v1/feedback`, { method: 'POST', headers, body: JSON.stringify({ kind, message, contact, page }) }, 8000);
+      saved = r.ok;
+    } catch {
+      saved = false;
+    }
   }
+  // Optional: also push each message to a flow you built in Excel/Power Automate (or Zapier, Make). Never blocks or fails the user's message.
+  if (hook && /^https:\/\//i.test(hook)) {
+    try {
+      const r = await fetchTimeout(
+        hook,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ received: new Date().toISOString(), type: kind, message, contact: contact || '', screen: page || '' }) },
+        6000,
+      );
+      if (r.ok) saved = true;
+    } catch {
+      // the message is still in Supabase; nothing else to do
+    }
+  }
+  if (!saved) return send(res, 502, { error: haveDb ? 'Could not save your feedback. Run supabase/app.sql in Supabase first.' : 'Could not send your feedback. Try again.' });
   return send(res, 200, { ok: true });
 };

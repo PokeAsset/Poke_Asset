@@ -15,6 +15,7 @@
   "rewrites": [
     { "source": "/api/track", "destination": "/api/misc" },
     { "source": "/api/feedback", "destination": "/api/misc" },
+    { "source": "/api/feedback-export", "destination": "/api/misc" },
     { "source": "/api/cardprices", "destination": "/api/misc" },
     { "source": "/api/ebay-deletion", "destination": "/api/misc" },
     { "source": "/api/refresh-cards", "destination": "/api/refresh?part=cards" },
