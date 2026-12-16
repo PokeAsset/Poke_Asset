@@ -1,17 +1,58 @@
-import { marketPrice } from './api';
+import { marketPrice, priceAge, variantList } from './api';
+import { conditionFactor } from './valuePrefs';
 import { OwnedEntry, SaleEntry, SealedEntry, Snapshot } from './types';
 import { formatDate, formatMoney, formatPct, formatSigned } from './api';
 
 export type ValueBasis = 'declared' | 'market' | 'none';
 
-/** Value of ONE copy: your own declared value wins, else the stored market estimate. */
-export function entryValue(e: OwnedEntry): { perCopy: number | null; basis: ValueBasis } {
+/**
+ * Value of ONE copy: your own declared value wins, else the stored Near Mint market price.
+ * For raw copies marked Lightly Played or worse, the market price is scaled by a rule-of-thumb factor
+ * (an estimate, switchable in My cards), reported in `factor` so screens can say so.
+ */
+export function entryValue(e: OwnedEntry): { perCopy: number | null; basis: ValueBasis; factor: number } {
   if (typeof e.declaredValue === 'number' && e.declaredValue >= 0) {
-    return { perCopy: e.declaredValue, basis: 'declared' };
+    return { perCopy: e.declaredValue, basis: 'declared', factor: 1 };
   }
   const m = marketPrice(e.card, e.variant);
-  if (m != null) return { perCopy: m, basis: 'market' };
-  return { perCopy: null, basis: 'none' };
+  if (m != null) {
+    const factor = e.graded ? 1 : conditionFactor(e.condition);
+    return { perCopy: m * factor, basis: 'market', factor };
+  }
+  return { perCopy: null, basis: 'none', factor: 1 };
+}
+
+/** If a card has several printings and none was chosen, says which one it is being priced as and what the others cost. */
+export function printingNote(e: OwnedEntry): string | null {
+  if (e.variant) return null;
+  const priced = variantList(e.card).filter((v) => v.market != null);
+  if (priced.length < 2) return null;
+  const used = marketPrice(e.card);
+  const asUsed = priced.find((v) => v.market === used) ?? priced[0];
+  const others = priced.filter((v) => v !== asUsed && v.market !== asUsed.market);
+  if (!others.length) return null;
+  return `Printing not chosen, priced as ${asUsed.label}. ${others.map((v) => `${v.label} is $${(v.market as number).toFixed(2)}`).join(', ')}.`;
+}
+
+export type Freshness = { priced: number; stale: number; oldest: string | null; newest: string | null; oldestAge: ReturnType<typeof priceAge> | null };
+
+/** How current the prices behind the collection total are. */
+export function priceFreshness(owned: OwnedEntry[], now: number = Date.now()): Freshness {
+  let priced = 0;
+  let stale = 0;
+  let oldest: string | null = null;
+  let newest: string | null = null;
+  const time = (d: string) => new Date(d.replace(/\//g, '-')).getTime();
+  for (const e of owned) {
+    if (marketPrice(e.card, e.variant) == null) continue;
+    priced += 1;
+    const d = e.card.tcgplayer?.updatedAt;
+    if (!d || isNaN(time(d))) continue;
+    if (priceAge(d, now).stale) stale += 1;
+    if (!oldest || time(d) < time(oldest)) oldest = d;
+    if (!newest || time(d) > time(newest)) newest = d;
+  }
+  return { priced, stale, oldest, newest, oldestAge: oldest ? priceAge(oldest, now) : null };
 }
 
 export function entryPnl(e: OwnedEntry): { pnl: number | null; pct: number | null } {

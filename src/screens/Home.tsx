@@ -5,8 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, radius, themed } from '../theme';
 import { Body, Chip, Loading, Panel, Screen, SearchBox } from '../ui';
-import { featuredCards, formatMoney, formatPct, formatSigned, searchCards } from '../api';
-import { combinedTotals } from '../portfolio';
+import { featuredCards, formatDate, formatMoney, formatPct, formatSigned, searchCards } from '../api';
+import { combinedTotals, priceFreshness } from '../portfolio';
 import { Card } from '../types';
 import { useStore } from '../store';
 import { CardRow, CardTile } from './CardDetail';
@@ -145,6 +145,16 @@ export default function Home() {
                 ? `${formatSigned(totals.pnl)} (${formatPct(totals.pnlPct)}) · ${copies} items`
                 : `${copies} items`}
             </Text>
+            {(() => {
+              const f = priceFreshness(owned);
+              if (!f.oldest) return null;
+              return (
+                <Text style={{ color: f.stale > 0 ? colors.amber : colors.muted, fontSize: 13 }}>
+                  Prices dated {formatDate(f.newest)}
+                  {f.stale > 0 ? ` · ${f.stale} older than a week` : ''}
+                </Text>
+              );
+            })()}
           </Panel>
         </Pressable>
       ) : null}

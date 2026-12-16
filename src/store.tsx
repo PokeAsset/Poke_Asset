@@ -4,6 +4,7 @@ import { AlertEntry, Card, GradedInfo, HistoryPoint, Listing, OwnedEntry, SaleEn
 import { marketPrice } from './api';
 import { loadFreshCards } from './prices';
 import { combinedTotals, todayKey, upsertSnapshot } from './portfolio';
+import { loadCondAdjust, useCondAdjust } from './valuePrefs';
 
 export type RefreshResult = { ok: boolean; updated: number; error?: string };
 
@@ -94,6 +95,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [history, setHistory] = useState<Record<string, HistoryPoint[]>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const [ready, setReady] = useState(false);
+  const [condAdjust] = useCondAdjust();
+  useEffect(() => {
+    loadCondAdjust();
+  }, []);
 
   // Always-current copy of the lists, so async refreshes never use stale state.
   const latest = useRef({ owned, wishlist, alerts, sealed });
@@ -347,6 +352,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     loadData,
     logActivity,
     refreshPrices,
+    condAdjust,
   ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

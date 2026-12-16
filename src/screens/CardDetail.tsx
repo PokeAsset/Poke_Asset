@@ -11,7 +11,7 @@ import { fetchGraded } from '../server';
 import { useNavigation } from '@react-navigation/native';
 import { Card } from '../types';
 import { ebaySearchUrl } from '../server';
-import { cardTcgplayerUrl, formatDate, formatMoney, marketPrice, priceDetail, variantList } from '../api';
+import { cardTcgplayerUrl, formatDate, formatMoney, marketPrice, priceAge, priceDetail, variantList } from '../api';
 import { Chip } from '../ui';
 import { useStore } from '../store';
 
@@ -47,7 +47,7 @@ export function CardRow({
           {card.tcgplayer?.updatedAt ? ` · updated ${formatDate(card.tcgplayer.updatedAt)}` : ''}
         </Text>
       </View>
-      <Text style={r.price}>{formatMoney(marketPrice(card))}</Text>
+      {marketPrice(card) != null ? <Text style={r.price}>{formatMoney(marketPrice(card))}</Text> : <Text style={[r.price, { color: colors.muted, fontSize: 12, fontWeight: '600' }]}>No price yet</Text>}
       {right}
     </Pressable>
   );
@@ -169,8 +169,14 @@ export default function CardDetail({ route }: any) {
         <Text style={[r.sub, { marginTop: 8 }]}>
           {d.market == null
             ? 'No stored price for this card — alerts stay unverified.'
-            : `TCGplayer via pokemontcg.io · ${formatDate(d.updatedAt)}. An estimate is not a sale.`}
+            : `TCGplayer market price for a Near Mint card, via pokemontcg.io · ${formatDate(d.updatedAt)} (${priceAge(d.updatedAt).label}). An estimate is not a sale.`}
         </Text>
+        {d.market != null && priceAge(d.updatedAt).stale ? (
+          <Text style={{ color: colors.amber, marginTop: 4 }}>This price is over a week old, so it may have moved.</Text>
+        ) : null}
+        {d.market != null && variants.length > 1 ? (
+          <Text style={[r.sub, { marginTop: 4 }]}>This card has several printings with different prices. Pick the one you own above.</Text>
+        ) : null}
       </Panel>
 
       <Panel style={{ gap: 12 }}>
@@ -276,7 +282,7 @@ export default function CardDetail({ route }: any) {
           </View>
         ))}
       </Panel>
-      <EbayPanel card={card} />
+      <EbayPanel card={card} auto={marketPrice(card) == null} />
       <AdvisorPanel card={card} />
     </Screen>
   );

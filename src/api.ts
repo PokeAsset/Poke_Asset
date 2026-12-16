@@ -121,6 +121,18 @@ export function priceDetail(card: Card, variant?: string): PriceDetail {
   return { market: null, low: null, high: null, variant: null, updatedAt };
 }
 
+export type PriceAge = { days: number | null; label: string; stale: boolean };
+
+/** How old a stored price is. Prices older than a week are flagged, since TCGplayer data normally refreshes daily. */
+export function priceAge(updatedAt?: string | null, now: number = Date.now()): PriceAge {
+  if (!updatedAt) return { days: null, label: 'no price date', stale: false };
+  const t = new Date(String(updatedAt).replace(/\//g, '-')).getTime();
+  if (isNaN(t)) return { days: null, label: 'no price date', stale: false };
+  const days = Math.max(0, Math.floor((now - t) / 86400000));
+  const label = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+  return { days, label, stale: days > 7 };
+}
+
 export function marketPrice(card: Card, variant?: string): number | null {
   return priceDetail(card, variant).market;
 }
@@ -203,19 +215,43 @@ export type RankedCard = { card: Card; price: number; variant: string; updatedAt
  * left out. Looks at every printing (holofoil, normal, reverse holo, 1st edition), not only holofoil.
  */
 export async function rankedCards(seriesList?: string[], rarity?: string, size = 60): Promise<RankedCard[]> {
-  const price = PRICE_KEYS.map((k) => `tcgplayer.prices.${k}.market:[40 TO *]`).join(' OR ');
-  const parts = [`(${price})`];
-  if (seriesList && seriesList.length) parts.push(`(${seriesList.map((x) => `set.series:"${x}"`).join(' OR ')})`);
-  if (rarity) parts.push(`rarity:"${rarity}"`);
-  const cards = await query(parts.join(' '), 250);
-  const out: RankedCard[] = [];
-  cards.forEach((c) => {
-    const best = variantList(c)
-      .filter((v) => v.market != null && v.market > 0)
-      .sort((a, b) => (b.market ?? 0) - (a.market ?? 0))[0];
-    if (best && best.market != null) out.push({ card: c, price: best.market, variant: best.label, updatedAt: c.tcgplayer?.updatedAt ?? null });
-  });
-  return out.sort((a, b) => b.price - a.price).slice(0, size);
+  const extra: string[] = [];
+  if (seriesList && seriesList.length) extra.push(`(${seriesList.map((x) => `set.series:"${x}"`).join(' OR ')})`);
+  if (rarity) extra.push(`rarity:"${rarity}"`);
+
+  const rank = (cards: Card[]): RankedCard[] => {
+    const out: RankedCard[] = [];
+    cards.forEach((c) => {
+      const best = variantList(c)
+        .filter((v) => v.market != null && v.market > 0)
+        .sort((x, y) => (y.market ?? 0) - (x.market ?? 0))[0];
+      if (best && best.market != null) out.push({ card: c, price: best.market, variant: best.label, updatedAt: c.tcgplayer?.updatedAt ?? null });
+    });
+    return out.sort((x, y) => y.price - x.price);
+  };
+
+  // The catalog cannot sort by price, so one page of 250 is just the first 250 cards it happens to return (old sets first).
+  // Instead, fetch EVERY card above a price floor, across pages, starting with a high floor and lowering it only
+  // until at least `size` cards are found. Every card above the floor is included, so the top `size` are the real top.
+  const PAGE = 250;
+  const MAX_PAGES = 4;
+  let last: RankedCard[] = [];
+  for (const floor of [1500, 600, 300, 100, 40]) {
+    const price = PRICE_KEYS.map((k) => `tcgplayer.prices.${k}.market:[${floor} TO *]`).join(' OR ');
+    const q = [`(${price})`, ...extra].join(' ');
+    const params = (page: number) => ({ q, pageSize: String(PAGE), page: String(page), select: 'id,name,number,rarity,set,images,tcgplayer' });
+    const first = await catalog('cards', params(1));
+    let cards = (first.data ?? []) as Card[];
+    const total = Number(first.totalCount ?? cards.length);
+    const pages = Math.min(MAX_PAGES, Math.ceil(total / PAGE));
+    if (pages > 1) {
+      const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => catalog('cards', params(i + 2)).catch(() => ({ data: [] }))));
+      for (const r of rest) cards = cards.concat((r.data ?? []) as Card[]);
+    }
+    last = rank(cards);
+    if (last.length >= size) return last.slice(0, size);
+  }
+  return last.slice(0, size);
 }
 
 /** Cards with the highest stored raw market estimates. */

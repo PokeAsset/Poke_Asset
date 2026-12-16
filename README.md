@@ -150,3 +150,8 @@ Set `EXPO_PUBLIC_EPN_CAMPAIGN_ID` in Vercel to your EPN campaign ID (then redepl
 - Feedback: floating button on every screen, a Home card, a highlighted menu entry, and a thumbs up/down box under each grade estimate.
 - Excel, option 1 (no extra licence): set `FEEDBACK_EXPORT_KEY` in Vercel, then in Excel use Data > Get Data > From Web with `https://pokeasset-nine.vercel.app/api/feedback-export?key=YOURKEY`. Refresh any time.
 - Excel, option 2 (needs Power Automate Premium or Zapier/Make): set `EXCEL_WEBHOOK_URL` to the flow's address. Each new message is posted as JSON {received, type, message, contact, screen}.
+
+## Condition, printing and price age (update 32)
+- Catalog prices are TCGplayer Near Mint prices. `src/valuePrefs.ts` holds the rule-of-thumb condition factors (estimates, switchable in My cards). Graded copies and your own declared values are never scaled.
+- "Price dated" lines show how old the prices behind your totals are; over 7 days is flagged.
+- Cards with several printings and no printing chosen show which one they are priced as.

@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { colors, mono, radius } from '../theme';
 import { Btn, Empty, PageHead, Panel, Screen, SearchBox, Segmented, Select } from '../ui';
-import { formatDate, formatMoney, formatPct, formatSigned, variantList } from '../api';
+import { formatDate, formatMoney, formatPct, formatSigned, priceAge, variantList } from '../api';
+import { CONDITION_FACTORS, useCondAdjust } from '../valuePrefs';
 import { loadSealed } from '../server';
 import { useStore } from '../store';
-import { combinedTotals, entryPnl, entryValue, realizedProfit, setProgress } from '../portfolio';
+import { combinedTotals, entryPnl, entryValue, printingNote, priceFreshness, realizedProfit, setProgress } from '../portfolio';
 import { ValueChart } from '../charts';
 import EntryForm from '../EntryForm';
 import { OwnedEntry, SealedEntry } from '../types';
@@ -130,8 +131,10 @@ export default function MyCards() {
   const [seg, setSeg] = useState('All');
   const [sort, setSort] = useState(SORTS[0]);
   const [editKey, setEditKey] = useState<string | null>(null);
+  const [condAdjust, setCondAdjust] = useCondAdjust();
+  const fresh = useMemo(() => priceFreshness(owned), [owned]);
 
-  const all = useMemo(() => combinedTotals(owned, sealed), [owned, sealed]);
+  const all = useMemo(() => combinedTotals(owned, sealed), [owned, sealed, condAdjust]);
   const totals = all.singles;
   const editingSealed = sealed.find((x) => x.key === sealedKey) ?? null;
   const realized = useMemo(() => realizedProfit(sales), [sales]);
@@ -148,7 +151,7 @@ export default function MyCards() {
     else if (sort === SORTS[2]) list.sort((a, b) => pnl(b) - pnl(a));
     else if (sort === SORTS[3]) list.sort((a, b) => a.card.name.localeCompare(b.card.name));
     return list;
-  }, [owned, seg, q, sort]);
+  }, [owned, seg, q, sort, condAdjust]);
 
   const tone = all.pnl > 0 ? colors.amber : all.pnl < 0 ? colors.red : colors.text;
 
@@ -197,6 +200,35 @@ export default function MyCards() {
           : 'Prices have not been refreshed yet.'}
       </Text>
 
+      {fresh.priced > 0 ? (
+        <Text style={{ color: fresh.stale > 0 ? colors.amber : colors.muted, lineHeight: 20 }}>
+          {fresh.oldest
+            ? `Card prices are dated ${fresh.oldest === fresh.newest ? formatDate(fresh.oldest) : `${formatDate(fresh.oldest)} to ${formatDate(fresh.newest)}`} (TCGplayer, Near Mint).`
+            : 'Card prices have no date.'}
+          {fresh.stale > 0 ? ` ${fresh.stale} ${fresh.stale === 1 ? 'card has' : 'cards have'} a price over a week old. Tap Refresh prices.` : ''}
+        </Text>
+      ) : null}
+
+      <Panel style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>Adjust value for card condition</Text>
+            <Text style={{ color: colors.muted, lineHeight: 20 }}>
+              {condAdjust ? 'On (estimate)' : 'Off: every raw card is valued at its Near Mint price'}
+            </Text>
+          </View>
+          <Switch value={condAdjust} onValueChange={setCondAdjust} trackColor={{ true: colors.gold, false: colors.border }} />
+        </View>
+        <Text style={{ color: colors.muted, lineHeight: 20 }}>
+          Catalog prices are for Near Mint cards only. When this is on, raw cards you marked played are valued at the Near Mint price times a rule of thumb:{' '}
+          {Object.entries(CONDITION_FACTORS)
+            .filter(([k, f]) => f < 1 && k !== 'Mint')
+            .map(([k, f]) => `${k} ${Math.round(f * 100)}%`)
+            .join(', ')}
+          . These are assumptions, not measured sales. Your own value on a card always wins.
+        </Text>
+      </Panel>
+
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <Stat label="PORTFOLIO VALUE" value={formatMoney(all.value)} sub={all.unpriced ? `${all.unpriced} items have no price` : 'singles + sealed'} />
         <Stat label="TOTAL COST" value={formatMoney(all.cost)} />
@@ -244,8 +276,13 @@ export default function MyCards() {
                   <Text style={{ color: colors.muted }}>
                     Value {v.perCopy == null ? '—' : formatMoney(v.perCopy * e.qty)}
                     {v.basis === 'declared' ? ' (your value)' : ''}
+                    {v.basis === 'market' && v.factor < 1 ? ` (estimate: Near Mint price × ${Math.round(v.factor * 100)}%)` : ''}
                     {p.pnl != null ? ` · ${formatSigned(p.pnl)} (${formatPct(p.pct)})` : ''}
                   </Text>
+                  {v.basis === 'market' && priceAge(e.card.tcgplayer?.updatedAt).stale ? (
+                    <Text style={{ color: colors.amber }}>Price is {priceAge(e.card.tcgplayer?.updatedAt).label}. Refresh prices.</Text>
+                  ) : null}
+                  {printingNote(e) ? <Text style={{ color: colors.amber, lineHeight: 20 }}>{printingNote(e)} Tap Edit to choose.</Text> : null}
                   <Text style={{ color: colors.amber }}>Edit</Text>
                 </Pressable>
               </View>
