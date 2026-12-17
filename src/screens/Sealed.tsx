@@ -7,6 +7,7 @@ import { formatDate, SetInfo } from '../api';
 import { EBAY_DISCLOSURE, loadSealed, searchSealed, SealedItem } from '../server';
 import { SetBrowser } from '../setUi';
 import { SealedProducts } from '../sealedUi';
+import RipOrHold from '../RipOrHold';
 
 const QUICK = ['Booster Box', 'Elite Trainer Box', 'Booster Bundle', 'Ultra Premium Collection', 'Tin', 'Build & Battle'];
 
@@ -134,6 +135,7 @@ export function SealedSet({ route }: any) {
           empty="No sealed products were found for this set. Try the search box on the Sealed products page."
         />
       ) : null}
+      {!busy && !error ? <RipOrHold set={set} items={items ?? []} /> : null}
       <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
         Market = the price the service reports for the product. Low = the lowest listing it reports. The chart under a product (tap its name) is recorded price history. Prices refresh about once a day at the source; pressing Refresh asks again now. If a product shows no price, use “Check on TCGplayer” to look it up there. {EBAY_DISCLOSURE}
       </Text>

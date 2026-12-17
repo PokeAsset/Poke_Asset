@@ -10,6 +10,7 @@ import { FeedDeal, loadBestDeals, loadEndingSoon } from '../ebayFeed';
 import { Card } from '../types';
 import { CardRow } from './CardDetail';
 import { useCardSearch } from './Home';
+import FlipFinder from '../FlipFinder';
 
 type Result = { card: Card; market: number | null; deals: Deal[]; note?: string };
 
@@ -128,6 +129,8 @@ export default function Deals() {
         </Pressable>
       ))}
 
+      <FlipFinder />
+
       <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 8 }}>Check a specific card</Text>
       <SearchBox value={s.text} onChangeText={s.setText} placeholder="Find a card to check…" />
       {s.error ? <Text style={{ color: colors.red }}>{s.error}</Text> : null}
@@ -184,7 +187,7 @@ export default function Deals() {
         </Panel>
       ))}
       <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-        Page version 28. Matches are found by name and card number in eBay's titles and are not guaranteed to be the exact printing. Prices are what eBay reports now. {EBAY_DISCLOSURE}
+        Page version 33. Matches are found by name and card number in eBay's titles and are not guaranteed to be the exact printing. Prices are what eBay reports now. {EBAY_DISCLOSURE}
       </Text>
     </Screen>
   );

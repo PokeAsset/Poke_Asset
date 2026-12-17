@@ -53,13 +53,14 @@ export default function EntryForm({
   );
   const [boughtOn, setBoughtOn] = useState(initial?.boughtOn ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [folders, setFolders] = useState((initial?.tags ?? []).join(', '));
   const [error, setError] = useState('');
 
   const submit = () => {
     const costNum = cost.trim() === '' ? 0 : Number(cost);
     if (isNaN(costNum) || costNum < 0) return setError('Cost must be a number like 12.50.');
     let declaredNum: number | undefined;
-    if (graded && declared.trim() !== '') {
+    if (declared.trim() !== '') {
       declaredNum = Number(declared);
       if (isNaN(declaredNum) || declaredNum < 0) return setError('Your value must be a number like 150.');
     }
@@ -75,9 +76,10 @@ export default function EntryForm({
       condition: graded ? undefined : condition,
       company: graded ? company : undefined,
       grade: graded ? grade.trim() : undefined,
-      declaredValue: graded ? declaredNum : undefined,
+      declaredValue: declaredNum,
       boughtOn: boughtOn.trim() || undefined,
       notes: notes.trim() || undefined,
+      tags: folders.split(',').map((t) => t.trim()).filter(Boolean).slice(0, 8).filter((t, i, a) => a.indexOf(t) === i),
     });
   };
 
@@ -129,14 +131,6 @@ export default function EntryForm({
             placeholderTextColor={colors.muted}
             style={f.input}
           />
-          <TextInput
-            value={declared}
-            onChangeText={setDeclared}
-            keyboardType="decimal-pad"
-            placeholder="Your own value per copy ($, optional)"
-            placeholderTextColor={colors.muted}
-            style={f.input}
-          />
         </>
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -145,6 +139,21 @@ export default function EntryForm({
           ))}
         </View>
       )}
+      <TextInput
+        value={declared}
+        onChangeText={setDeclared}
+        keyboardType="decimal-pad"
+        placeholder="Your own value per copy ($, optional, replaces the market price)"
+        placeholderTextColor={colors.muted}
+        style={f.input}
+      />
+      <TextInput
+        value={folders}
+        onChangeText={setFolders}
+        placeholder="Folders (optional, comma separated, e.g. Charizards, Trade bait)"
+        placeholderTextColor={colors.muted}
+        style={f.input}
+      />
       <TextInput
         value={boughtOn}
         onChangeText={setBoughtOn}

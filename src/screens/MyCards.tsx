@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { colors, mono, radius } from '../theme';
-import { Btn, Empty, PageHead, Panel, Screen, SearchBox, Segmented, Select } from '../ui';
+import { Btn, Chip, Empty, PageHead, Panel, Screen, SearchBox, Segmented, Select } from '../ui';
 import { formatDate, formatMoney, formatPct, formatSigned, priceAge, variantList } from '../api';
 import { CONDITION_FACTORS, useCondAdjust } from '../valuePrefs';
 import { loadSealed } from '../server';
@@ -12,6 +12,9 @@ import { ValueChart } from '../charts';
 import EntryForm from '../EntryForm';
 import { OwnedEntry, SealedEntry } from '../types';
 import { CardRow } from './CardDetail';
+import ShowMode from '../ShowMode';
+import { BindersPanel } from '../BinderViewer';
+import { placeLabel } from '../binder';
 
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
   return (
@@ -122,8 +125,10 @@ export default function MyCards() {
   const nav = useNavigation<any>();
   const {
     owned, updateOwned, removeOwned, snapshots, refreshPrices, refreshing, refreshError, lastRefreshed,
-    sealed, sales, updateSealed, removeSealed, sellOwned, sellSealed, removeSale,
+    sealed, sales, updateSealed, removeSealed, sellOwned, sellSealed, removeSale, binders,
   } = useStore();
+  const [showOpen, setShowOpen] = useState(false);
+  const [folder, setFolder] = useState('All folders');
   const [sealedKey, setSealedKey] = useState<string | null>(null);
   const [sealedBusy, setSealedBusy] = useState(false);
   const [sealedMsg, setSealedMsg] = useState('');
@@ -141,8 +146,12 @@ export default function MyCards() {
   const sets = useMemo(() => setProgress(owned), [owned]);
   const editing = owned.find((e) => e.key === editKey) ?? null;
 
+  const folders = useMemo(() => Array.from(new Set(owned.flatMap((e) => e.tags ?? []))).sort((a, b) => a.localeCompare(b)), [owned]);
+  const activeFolder = folders.includes(folder) ? folder : 'All folders';
+
   const shown = useMemo(() => {
     const list = owned
+      .filter((e) => activeFolder === 'All folders' || (e.tags ?? []).includes(activeFolder))
       .filter((e) => seg === 'All' || (seg === 'Graded') === e.graded)
       .filter((e) => !q.trim() || e.card.name.toLowerCase().includes(q.trim().toLowerCase()));
     const val = (e: OwnedEntry) => (entryValue(e).perCopy ?? -1) * e.qty;
@@ -151,7 +160,7 @@ export default function MyCards() {
     else if (sort === SORTS[2]) list.sort((a, b) => pnl(b) - pnl(a));
     else if (sort === SORTS[3]) list.sort((a, b) => a.card.name.localeCompare(b.card.name));
     return list;
-  }, [owned, seg, q, sort, condAdjust]);
+  }, [owned, seg, q, sort, condAdjust, activeFolder]);
 
   const tone = all.pnl > 0 ? colors.amber : all.pnl < 0 ? colors.red : colors.text;
 
@@ -191,6 +200,7 @@ export default function MyCards() {
           onPress={() => refreshPrices()}
         />
         <Btn kind="gold" label="Add cards" onPress={() => nav.navigate('CardDatabase')} />
+        <Btn icon="storefront-outline" label="Card show mode" onPress={() => setShowOpen(true)} />
       </View>
       <Text style={{ color: refreshError ? colors.red : colors.muted }}>
         {refreshError
@@ -248,6 +258,13 @@ export default function MyCards() {
 
       <SearchBox value={q} onChangeText={setQ} placeholder="Search your cards" />
       <Segmented options={['All', 'Raw', 'Graded']} value={seg} onChange={setSeg} />
+      {folders.length > 0 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {['All folders', ...folders].map((f) => (
+            <Chip key={f} label={f} active={activeFolder === f} onPress={() => setFolder(f)} />
+          ))}
+        </View>
+      ) : null}
       <Select value={sort} options={SORTS} onChange={setSort} />
 
       {shown.length === 0 ? (
@@ -283,6 +300,13 @@ export default function MyCards() {
                     <Text style={{ color: colors.amber }}>Price is {priceAge(e.card.tcgplayer?.updatedAt).label}. Refresh prices.</Text>
                   ) : null}
                   {printingNote(e) ? <Text style={{ color: colors.amber, lineHeight: 20 }}>{printingNote(e)} Tap Edit to choose.</Text> : null}
+                  {e.place || (e.tags && e.tags.length) ? (
+                    <Text style={{ color: colors.muted }}>
+                      {e.place ? `📍 ${placeLabel(binders.find((b) => b.id === e.place?.binderId), e.place)}` : ''}
+                      {e.place && e.tags?.length ? ' · ' : ''}
+                      {e.tags?.length ? `Folders: ${e.tags.join(', ')}` : ''}
+                    </Text>
+                  ) : null}
                   <Text style={{ color: colors.amber }}>Edit</Text>
                 </Pressable>
               </View>
@@ -290,6 +314,8 @@ export default function MyCards() {
           })}
         </Panel>
       )}
+
+      <BindersPanel onOpenCard={(c) => nav.navigate('CardDetail', { card: c })} />
 
       <Panel style={{ gap: 12 }}>
         <Text style={{ color: colors.muted, letterSpacing: 3, fontWeight: '700', fontSize: 13 }}>SEALED PRODUCTS</Text>
@@ -370,6 +396,8 @@ export default function MyCards() {
           })
         )}
       </Panel>
+
+      <ShowMode visible={showOpen} onClose={() => setShowOpen(false)} />
 
       <Modal transparent animationType="fade" visible={!!editingSealed} onRequestClose={() => setSealedKey(null)}>
         <View style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: 16 }}>

@@ -155,3 +155,13 @@ Set `EXPO_PUBLIC_EPN_CAMPAIGN_ID` in Vercel to your EPN campaign ID (then redepl
 - Catalog prices are TCGplayer Near Mint prices. `src/valuePrefs.ts` holds the rule-of-thumb condition factors (estimates, switchable in My cards). Graded copies and your own declared values are never scaled.
 - "Price dated" lines show how old the prices behind your totals are; over 7 days is flagged.
 - Cards with several printings and no printing chosen show which one they are priced as.
+
+## Update 33
+New, all inside existing screens (no new pages):
+- **Binders** (My cards): a first-person binder you flip through. Pages are 3×3, 2×2 or 4×3 pockets; tap an empty pocket to add a card, tap a card to zoom. Auto-arrange fills pockets in set and number order. Data: `binders` in the saved state and `place` on each owned entry (`src/binder.ts`, `src/BinderViewer.tsx`).
+- **Card show mode** (My cards): offer calculator with a running buy/sell tally for the day (`src/ShowMode.tsx`, `src/showMode.ts`).
+- **Grade flips** (Deal finder): raw eBay listings vs graded prices, with editable assumptions (`src/FlipFinder.tsx`, `src/flips.ts`). Runs only when tapped (graded prices have a small daily limit).
+- **Rip or hold?** (each set's sealed page): box price vs the expected value of the cards, with editable pull counts (`src/RipOrHold.tsx`, `src/ripHold.ts`). Pull counts are rough guesses.
+- **Wishlist targets**: checks eBay for listings at or under each target when the page opens (`src/watch.ts`); quick "10/20/30% under market" chips.
+- **Value report** (Import & export): printable estimate of everything you own (`src/report.ts`).
+- **Own value + folders**: any card can have its own value (not just graded) and folders (comma separated tags); My cards filters by folder.

@@ -53,7 +53,15 @@ export type OwnedEntry = {
   declaredValue?: number;
   /** which printing: a TCGplayer price key such as holofoil, normal, reverseHolofoil, 1stEditionHolofoil */
   variant?: string;
+  /** where this card sits in one of your binders */
+  place?: Place;
+  /** your own folders, e.g. "Charizards", "Trade bait" */
+  tags?: string[];
 };
+
+/** A digital binder. Pages are numbered from 0; each sheet has a front and a back page. */
+export type Binder = { id: string; name: string; color: string; sheets: number; rows: number; cols: number; createdOn: string };
+export type Place = { binderId: string; page: number; slot: number };
 
 export type WishlistEntry = {
   key: string;

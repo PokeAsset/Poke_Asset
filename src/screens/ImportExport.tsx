@@ -7,6 +7,7 @@ import { matchCards } from '../api';
 import { ownedToCsv, rowsFromCsv, CSV_HEADER } from '../csv';
 import { Condition, GradeCompany } from '../types';
 import { track } from '../analytics';
+import { buildReportHtml, openReport } from '../report';
 
 const CONDITIONS = ['Mint', 'Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'];
 const MAX_ROWS = 100;
@@ -28,7 +29,8 @@ async function saveFile(name: string, text: string) {
 
 /** Export the collection as a spreadsheet file, or import cards from a pasted/uploaded CSV. */
 export default function ImportExport() {
-  const { owned, addOwned } = useStore();
+  const { owned, addOwned, sealed } = useStore();
+  const [owner, setOwner] = useState('');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
@@ -110,6 +112,32 @@ export default function ImportExport() {
             track('export_csv');
           }}
         />
+      </Panel>
+      <Panel style={{ gap: 12 }}>
+        <Text style={s.h}>Value report (PDF)</Text>
+        <Body>
+          A printable list of every card and sealed product with its estimated value, the price date and where the price came from. Useful for an insurer or your own records. It opens a print page: choose “Save as PDF”.
+        </Body>
+        <TextInput
+          style={[s.box, { minHeight: 0 }]}
+          value={owner}
+          onChangeText={setOwner}
+          placeholder="Your name (optional)"
+          placeholderTextColor={colors.muted}
+        />
+        <Btn
+          icon="document-text-outline"
+          label="Make my value report"
+          disabled={owned.length === 0 && sealed.length === 0}
+          onPress={() => {
+            const ok = openReport(buildReportHtml({ owned, sealed, owner: owner.trim() || undefined }));
+            if (!ok) notify('Reports open in a web browser', 'Open PokéAsset on the web to print or save this report.');
+            else track('value_report');
+          }}
+        />
+        <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+          Values are estimates from market prices and the numbers you typed, not an appraisal. If a new tab does not open, allow pop-ups for this site; the report then downloads instead.
+        </Text>
       </Panel>
       <Panel style={{ gap: 12 }}>
         <Text style={s.h}>Import</Text>

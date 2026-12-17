@@ -26,7 +26,7 @@ type Cloud = {
 const Ctx = createContext<Cloud | null>(null);
 
 const isEmpty = (d: Partial<StoredData>) =>
-  !(d.owned?.length || d.wishlist?.length || d.alerts?.length || d.sealed?.length || d.sales?.length);
+  !(d.owned?.length || d.wishlist?.length || d.alerts?.length || d.sealed?.length || d.sales?.length || d.binders?.length);
 const countItems = (d: Partial<StoredData>) => (d.owned?.length ?? 0) + (d.sealed?.length ?? 0);
 
 async function problem(res: Response): Promise<string> {

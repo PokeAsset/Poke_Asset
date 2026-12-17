@@ -1,9 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AlertEntry, Card, GradedInfo, HistoryPoint, Listing, OwnedEntry, SaleEntry, SealedEntry, Snapshot, WishlistEntry } from './types';
+import { AlertEntry, Binder, Card, Place, GradedInfo, HistoryPoint, Listing, OwnedEntry, SaleEntry, SealedEntry, Snapshot, WishlistEntry } from './types';
 import { marketPrice } from './api';
 import { loadFreshCards } from './prices';
 import { combinedTotals, todayKey, upsertSnapshot } from './portfolio';
+import { autoArrange, withPlacement, withoutBinder } from './binder';
 import { loadCondAdjust, useCondAdjust } from './valuePrefs';
 
 export type RefreshResult = { ok: boolean; updated: number; error?: string };
@@ -21,6 +22,7 @@ export type StoredData = {
   history: Record<string, HistoryPoint[]>;
   sealed: SealedEntry[];
   sales: SaleEntry[];
+  binders: Binder[];
 };
 
 type Store = {
@@ -50,6 +52,14 @@ type Store = {
   sellOwned: (key: string, qty: number, price: number) => void;
   sellSealed: (key: string, qty: number, price: number) => void;
   removeSale: (key: string) => void;
+  binders: Binder[];
+  addBinder: (b: Omit<Binder, 'id' | 'createdOn'>) => string;
+  updateBinder: (id: string, patch: Partial<Omit<Binder, 'id'>>) => void;
+  removeBinder: (id: string) => void;
+  /** Put a card entry in a pocket; whatever was there is taken out. Pass null to take the card out of its binder. */
+  placeCard: (entryKey: string, place: Place | null) => void;
+  /** Fill the empty pockets with cards that are not in a binder yet, in set and number order. */
+  arrangeBinder: (id: string) => { placed: number; left: number };
   addOwned: (e: Omit<OwnedEntry, 'key'>) => void;
   updateOwned: (key: string, patch: Partial<Omit<OwnedEntry, 'key' | 'card'>>) => void;
   removeOwned: (key: string) => void;
@@ -92,6 +102,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [extras, setExtrasState] = useState<Record<string, GradedInfo>>({});
   const [sealed, setSealed] = useState<SealedEntry[]>([]);
   const [sales, setSales] = useState<SaleEntry[]>([]);
+  const [binders, setBinders] = useState<Binder[]>([]);
   const [history, setHistory] = useState<Record<string, HistoryPoint[]>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -101,8 +112,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Always-current copy of the lists, so async refreshes never use stale state.
-  const latest = useRef({ owned, wishlist, alerts, sealed });
-  latest.current = { owned, wishlist, alerts, sealed };
+  const latest = useRef({ owned, wishlist, alerts, sealed, binders });
+  latest.current = { owned, wishlist, alerts, sealed, binders };
 
   /** Loads a saved-state object (from this device or the cloud), tolerating missing or old fields. */
   const applyRaw = useCallback((s: any) => {
@@ -124,6 +135,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setHistory((d.history ?? {}) as Record<string, HistoryPoint[]>);
     setSealed((d.sealed ?? []) as SealedEntry[]);
     setSales((d.sales ?? []) as SaleEntry[]);
+    setBinders(((d.binders ?? []) as Binder[]).filter((b) => b && b.id && b.rows >= 1 && b.cols >= 1 && b.sheets >= 1));
   }, []);
 
   useEffect(() => {
@@ -144,13 +156,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     AsyncStorage.setItem(
       KEY,
-      JSON.stringify({ owned, wishlist, alerts, listings, recent, snapshots, lastRefreshed, extras, history, sealed, sales }),
+      JSON.stringify({ owned, wishlist, alerts, listings, recent, snapshots, lastRefreshed, extras, history, sealed, sales, binders }),
     ).catch(() => {});
-  }, [owned, wishlist, alerts, listings, recent, snapshots, lastRefreshed, extras, history, sealed, sales, ready]);
+  }, [owned, wishlist, alerts, listings, recent, snapshots, lastRefreshed, extras, history, sealed, sales, binders, ready]);
 
   const data = useMemo<StoredData>(
-    () => ({ owned, wishlist, alerts, listings, recent, snapshots, lastRefreshed, extras, history, sealed, sales }),
-    [owned, wishlist, alerts, listings, recent, snapshots, lastRefreshed, extras, history, sealed, sales],
+    () => ({ owned, wishlist, alerts, listings, recent, snapshots, lastRefreshed, extras, history, sealed, sales, binders }),
+    [owned, wishlist, alerts, listings, recent, snapshots, lastRefreshed, extras, history, sealed, sales, binders],
   );
   const loadData = useCallback((d: Partial<StoredData> | null) => applyRaw(d ?? {}), [applyRaw]);
 
@@ -300,6 +312,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         logActivity(`Sold ${n} × ${e.name} at $${price.toFixed(2)} each`);
       },
       removeSale: (key) => setSales((l) => l.filter((x) => x.key !== key)),
+      binders,
+      addBinder: (b) => {
+        const id = uid();
+        setBinders((l) => [...l, { ...b, id, createdOn: todayKey() }]);
+        logActivity(`Created binder ${b.name}`);
+        return id;
+      },
+      updateBinder: (id, patch) => setBinders((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x))),
+      removeBinder: (id) => {
+        setBinders((l) => l.filter((x) => x.id !== id));
+        setOwned((o) => withoutBinder(o, id));
+      },
+      placeCard: (entryKey, place) => setOwned((o) => withPlacement(o, entryKey, place)),
+      arrangeBinder: (id) => {
+        const b = latest.current.binders.find((x) => x.id === id);
+        if (!b) return { placed: 0, left: 0 };
+        const r = autoArrange(latest.current.owned, b);
+        setOwned(r.owned);
+        return { placed: r.placed, left: r.left };
+      },
       addOwned: (e) => {
         setOwned((o) => [{ ...e, key: uid() }, ...o]);
         logActivity(`Added ${e.qty} × ${e.card.name} to your collection`);
@@ -345,6 +377,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     history,
     sealed,
     sales,
+    binders,
     applyFresh,
     setExtras,
     menuOpen,
