@@ -134,4 +134,6 @@ export type SaleEntry = {
   price: number;
   cost: number;
   date: string;
+  /** fees, shipping and supplies for this whole sale line, if you entered them */
+  fees?: number;
 };

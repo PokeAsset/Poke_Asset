@@ -49,8 +49,8 @@ type Store = {
   updateSealed: (key: string, patch: Partial<Omit<SealedEntry, 'key'>>) => void;
   removeSealed: (key: string) => void;
   /** Sell `qty` copies of a card entry at `price` each: reduces the entry and records the sale. */
-  sellOwned: (key: string, qty: number, price: number) => void;
-  sellSealed: (key: string, qty: number, price: number) => void;
+  sellOwned: (key: string, qty: number, price: number, fees?: number) => void;
+  sellSealed: (key: string, qty: number, price: number, fees?: number) => void;
   removeSale: (key: string) => void;
   binders: Binder[];
   addBinder: (b: Omit<Binder, 'id' | 'createdOn'>) => string;
@@ -289,23 +289,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       updateSealed: (key, patch) => setSealed((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x))),
       removeSealed: (key) => setSealed((l) => l.filter((x) => x.key !== key)),
-      sellOwned: (key, qty, price) => {
+      sellOwned: (key, qty, price, fees) => {
         const e = latest.current.owned.find((x) => x.key === key);
         if (!e) return;
         const n = Math.min(Math.max(1, Math.floor(qty)), e.qty);
         setSales((l) => [
-          { key: uid(), kind: 'card' as const, name: e.card.name, setName: e.card.set.name, qty: n, price, cost: e.cost, date: todayKey() },
+          { key: uid(), kind: 'card' as const, name: e.card.name, setName: e.card.set.name, qty: n, price, cost: e.cost, date: todayKey(), ...(fees && fees > 0 ? { fees } : {}) },
           ...l,
         ]);
         setOwned((o) => (n >= e.qty ? o.filter((x) => x.key !== key) : o.map((x) => (x.key === key ? { ...x, qty: x.qty - n } : x))));
         logActivity(`Sold ${n} × ${e.card.name} at $${price.toFixed(2)} each`);
       },
-      sellSealed: (key, qty, price) => {
+      sellSealed: (key, qty, price, fees) => {
         const e = latest.current.sealed.find((x) => x.key === key);
         if (!e) return;
         const n = Math.min(Math.max(1, Math.floor(qty)), e.qty);
         setSales((l) => [
-          { key: uid(), kind: 'sealed' as const, name: e.name, setName: e.setName ?? null, qty: n, price, cost: e.cost, date: todayKey() },
+          { key: uid(), kind: 'sealed' as const, name: e.name, setName: e.setName ?? null, qty: n, price, cost: e.cost, date: todayKey(), ...(fees && fees > 0 ? { fees } : {}) },
           ...l,
         ]);
         setSealed((o) => (n >= e.qty ? o.filter((x) => x.key !== key) : o.map((x) => (x.key === key ? { ...x, qty: x.qty - n } : x))));

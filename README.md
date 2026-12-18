@@ -165,3 +165,11 @@ New, all inside existing screens (no new pages):
 - **Wishlist targets**: checks eBay for listings at or under each target when the page opens (`src/watch.ts`); quick "10/20/30% under market" chips.
 - **Value report** (Import & export): printable estimate of everything you own (`src/report.ts`).
 - **Own value + folders**: any card can have its own value (not just graded) and folders (comma separated tags); My cards filters by folder.
+
+## Update 34 (includes everything in update 33)
+**Seller tools** is one screen (menu → Marketplace → Seller tools, or the button on My cards) with four sections that open one at a time:
+- **Fee & profit calculator**: eBay, TCGplayer, in person or custom. Starting fees are from each marketplace's fee page (Dec 2026); every number is editable. Shows what you keep, the break-even price and the price for a target profit (`src/seller.ts`).
+- **Buying a collection**: add cards, see total value, your offer and profit if it resells, and the most to pay for a margin. Can add the cards to your collection with what you paid spread by value.
+- **Price tags**: printable sheet by folder, markup and rounding.
+- **Sales report**: profit by month, best sales, slow stock (cards held 90+ days with a bought-on date), CSV for an accountant.
+Recording a sale (My cards → Edit → Record a sale) now takes optional fees + shipping for the whole sale; realized profit subtracts it.

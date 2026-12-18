@@ -33,9 +33,10 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
 }
 
 /** Record a sale: how many, and the price each. */
-function SellBox({ max, onSell }: { max: number; onSell: (qty: number, price: number) => void }) {
+function SellBox({ max, onSell }: { max: number; onSell: (qty: number, price: number, fees?: number) => void }) {
   const [qty, setQty] = useState('1');
   const [price, setPrice] = useState('');
+  const [fees, setFees] = useState('');
   const [err, setErr] = useState('');
   const field = {
     borderWidth: 1,
@@ -51,6 +52,7 @@ function SellBox({ max, onSell }: { max: number; onSell: (qty: number, price: nu
       <Text style={{ color: colors.muted, letterSpacing: 3, fontWeight: '700', fontSize: 13 }}>RECORD A SALE</Text>
       <TextInput value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder={`How many (max ${max})`} placeholderTextColor={colors.muted} style={field} />
       <TextInput value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="Sold for, each ($)" placeholderTextColor={colors.muted} style={field} />
+      <TextInput value={fees} onChangeText={setFees} keyboardType="decimal-pad" placeholder="Fees + shipping for the whole sale ($, optional)" placeholderTextColor={colors.muted} style={field} />
       {err ? <Text style={{ color: colors.red }}>{err}</Text> : null}
       <Btn
         label="Record sale"
@@ -60,8 +62,10 @@ function SellBox({ max, onSell }: { max: number; onSell: (qty: number, price: nu
           const p = Number(price);
           if (isNaN(q) || q < 1 || q > max) return setErr(`Enter a number from 1 to ${max}.`);
           if (price.trim() === '' || isNaN(p) || p < 0) return setErr('Enter the sale price, like 25.00.');
+          const fe = fees.trim() === '' ? 0 : Number(fees);
+          if (isNaN(fe) || fe < 0) return setErr('Fees must be a number like 4.50, or leave it empty.');
           setErr('');
-          onSell(q, p);
+          onSell(q, p, fe > 0 ? fe : undefined);
         }}
       />
     </View>
@@ -73,7 +77,7 @@ function SealedEditor({
 }: {
   item: SealedEntry;
   onSave: (patch: Partial<SealedEntry>) => void;
-  onSell: (q: number, p: number) => void;
+  onSell: (q: number, p: number, fees?: number) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
@@ -201,6 +205,7 @@ export default function MyCards() {
         />
         <Btn kind="gold" label="Add cards" onPress={() => nav.navigate('CardDatabase')} />
         <Btn icon="storefront-outline" label="Card show mode" onPress={() => setShowOpen(true)} />
+        <Btn icon="briefcase-outline" label="Seller tools" onPress={() => nav.navigate('Seller')} />
       </View>
       <Text style={{ color: refreshError ? colors.red : colors.muted }}>
         {refreshError
@@ -363,8 +368,8 @@ export default function MyCards() {
                 <Text style={{ color: colors.text, flex: 1 }}>
                   {x.date} · {x.qty} × {x.name} at {formatMoney(x.price)}
                 </Text>
-                <Text style={{ color: (x.price - x.cost) * x.qty >= 0 ? colors.amber : colors.red }}>
-                  {formatSigned((x.price - x.cost) * x.qty)}
+                <Text style={{ color: (x.price - x.cost) * x.qty - (x.fees ?? 0) >= 0 ? colors.amber : colors.red }}>
+                  {formatSigned((x.price - x.cost) * x.qty - (x.fees ?? 0))}
                 </Text>
                 <Pressable onPress={() => removeSale(x.key)}>
                   <Text style={{ color: colors.muted }}>✕</Text>
@@ -410,8 +415,8 @@ export default function MyCards() {
                     updateSealed(editingSealed.key, patch);
                     setSealedKey(null);
                   }}
-                  onSell={(q, p) => {
-                    sellSealed(editingSealed.key, q, p);
+                  onSell={(q, p, fe) => {
+                    sellSealed(editingSealed.key, q, p, fe);
                     setSealedKey(null);
                   }}
                   onDelete={() => {
@@ -457,8 +462,8 @@ export default function MyCards() {
                   />
                   <SellBox
                     max={editing.qty}
-                    onSell={(q, p) => {
-                      sellOwned(editing.key, q, p);
+                    onSell={(q, p, fe) => {
+                      sellOwned(editing.key, q, p, fe);
                       setEditKey(null);
                     }}
                   />

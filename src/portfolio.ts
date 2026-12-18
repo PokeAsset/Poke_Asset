@@ -205,7 +205,7 @@ export function combinedTotals(owned: OwnedEntry[], sealed: SealedEntry[]): Comb
 }
 
 export function realizedProfit(sales: SaleEntry[]): number {
-  return sales.reduce((n, s) => n + (s.price - s.cost) * s.qty, 0);
+  return sales.reduce((n, s) => n + (s.price - s.cost) * s.qty - (s.fees ?? 0), 0);
 }
 
 /**

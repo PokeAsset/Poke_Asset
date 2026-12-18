@@ -40,6 +40,7 @@ import Wishlist from './src/screens/Wishlist';
 import Sets, { SetDetail } from './src/screens/Sets';
 import Sealed, { SealedSet } from './src/screens/Sealed';
 import Account from './src/screens/Account';
+import Seller from './src/screens/Seller';
 
 export const rootRef = createNavigationContainerRef<any>();
 const Tab = createBottomTabNavigator();
@@ -177,6 +178,7 @@ export default function App() {
               <Stack.Screen name="SetPlanner" component={SetPlanner} />
               <Stack.Screen name="Feedback" component={Feedback} />
               <Stack.Screen name="ImportExport" component={ImportExport} />
+              <Stack.Screen name="Seller" component={Seller} />
             </Stack.Navigator>
             <MenuDrawer navigation={drawerNav} />
             <InstallHint />
