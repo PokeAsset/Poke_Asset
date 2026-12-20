@@ -173,3 +173,9 @@ New, all inside existing screens (no new pages):
 - **Price tags**: printable sheet by folder, markup and rounding.
 - **Sales report**: profit by month, best sales, slow stock (cards held 90+ days with a bought-on date), CSV for an accountant.
 Recording a sale (My cards → Edit → Record a sale) now takes optional fees + shipping for the whole sale; realized profit subtracts it.
+
+## Update 35: partner shop cards
+- `src/shops.ts` lists partner shops. Copy the example entry, change the details, remove `sample: true`, and commit.
+- Each shop's link is `https://YOUR-SITE/?shop=<slug>`. Opening it shows a "Recommended by <shop>" card on Home with the shop's address, upcoming events, website and directions. The device remembers the shop.
+- Real (non-sample) shops are also listed on Home under "Local shops using PokéAsset".
+- Test it with `https://YOUR-SITE/?shop=example`.

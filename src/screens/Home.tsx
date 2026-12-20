@@ -10,6 +10,7 @@ import { combinedTotals, priceFreshness } from '../portfolio';
 import { Card } from '../types';
 import { useStore } from '../store';
 import { CardRow, CardTile } from './CardDetail';
+import ShopCard from '../ShopCard';
 
 export function useCardSearch() {
   const [text, setText] = useState('');
@@ -111,6 +112,8 @@ export default function Home() {
           ))}
         </View>
       </Panel>
+
+      <ShopCard />
 
       {!welcomed && owned.length + sealed.length === 0 ? (
         <Panel style={{ gap: 12 }}>
