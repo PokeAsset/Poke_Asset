@@ -126,6 +126,7 @@ export default function Shoebox() {
               onToggle={() => setOpenId(openId === r.item.id ? null : r.item.id)}
               update={update}
               onGrade={() => nav.navigate('Grade')}
+              onSell={() => nav.navigate('Tabs', { screen: 'Sell' })}
             />
           ))}
 
@@ -136,7 +137,8 @@ export default function Shoebox() {
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
               <Btn icon="print-outline" label="Print a value report" onPress={saveReport} />
-              <Btn icon="briefcase-outline" label="Selling tools" onPress={() => nav.navigate('Seller')} />
+              <Btn icon="location-outline" label="Where to sell" onPress={() => nav.navigate('Tabs', { screen: 'Sell' })} />
+              <Btn icon="pricetag-outline" label="Check an offer" onPress={() => nav.navigate('Tabs', { screen: 'Check' })} />
               {confirmClear ? (
                 <Btn
                   icon="trash-outline"
@@ -164,13 +166,14 @@ export default function Shoebox() {
 }
 
 function Row({
-  r, isOpen, onToggle, update, onGrade,
+  r, isOpen, onToggle, update, onGrade, onSell,
 }: {
   r: Rated;
   isOpen: boolean;
   onToggle: () => void;
   update: (fn: (prev: BoxItem[]) => BoxItem[]) => void;
   onGrade: () => void;
+  onSell: () => void;
 }) {
   const { item, unit, total, net, verdict, why } = r;
   const c = item.card;
@@ -240,6 +243,7 @@ function Row({
             <Btn icon="pricetags-outline" label="See eBay listings" onPress={() => open(ebaySearchUrl(sellQuery(c)))} />
             <Btn icon="open-outline" label="TCGplayer page" onPress={() => open(cardTcgplayerUrl(c))} />
             <Btn icon="cash-outline" label="Start selling on eBay" onPress={() => open('https://www.ebay.com/sl/sell')} />
+            <Btn icon="location-outline" label="Where to sell" onPress={onSell} />
             {verdict === 'grade' ? <Btn icon="speedometer-outline" label="Estimate its grade" onPress={onGrade} /> : null}
           </View>
         </View>

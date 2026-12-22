@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, themed } from './theme';
 import { useStore } from './store';
+import { useShowMore } from './features';
 
 type Item = {
   label: string;
@@ -17,8 +18,14 @@ const stub = (title: string, eyebrow: string): [string, object] => ['Placeholder
 
 export const MENU: { section: string; items: Item[] }[] = [
   {
-    section: 'Shoebox',
-    items: [{ label: 'What\'s in my box?', icon: 'archive-outline', go: ['Shoebox'] }],
+    section: 'Main',
+    items: [
+      { label: 'What\'s in my box?', icon: 'archive-outline', go: ['Shoebox'] },
+      { label: 'Scan a card', icon: 'scan-outline', go: tab('Scan') },
+      { label: 'Price check', icon: 'pricetag-outline', go: tab('Check') },
+      { label: 'Where to sell', icon: 'location-outline', go: tab('Sell') },
+      { label: 'Is it worth grading?', icon: 'speedometer-outline', go: tab('GradeTab') },
+    ],
   },
   {
     section: 'Account',
@@ -75,6 +82,9 @@ export default function MenuDrawer({ navigation }: { navigation: any }) {
   const { menuOpen, setMenuOpen } = useStore();
   const insets = useSafeAreaInsets();
   const close = () => setMenuOpen(false);
+  const more = useShowMore();
+  // Public visitors see the main five things and the About section. The other sections are for devices that switched them on.
+  const groups = more ? MENU : MENU.filter((g) => g.section === 'Main' || g.section === 'About');
 
   return (
     <Modal transparent animationType="fade" visible={menuOpen} onRequestClose={close}>
@@ -98,7 +108,7 @@ export default function MenuDrawer({ navigation }: { navigation: any }) {
               <Ionicons name="chatbubble-ellipses" size={24} color={colors.gold} />
               <Text style={[d.itemText, { fontWeight: '700' }]}>Send feedback</Text>
             </Pressable>
-            {MENU.map((g) => (
+            {groups.map((g) => (
               <View key={g.section} style={{ marginBottom: 14 }}>
                 <Text style={d.section}>{g.section.toUpperCase()}</Text>
                 {g.items.map((it) => (

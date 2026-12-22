@@ -11,6 +11,7 @@ import { useStore } from '../store';
 import { CardRow, CardTile } from './CardDetail';
 import ShopCard from '../ShopCard';
 import { useBox } from '../shoeboxStore';
+import { useShowMore } from '../features';
 import { rateAll, summarize } from '../shoebox';
 
 export function useCardSearch() {
@@ -45,6 +46,7 @@ export default function Home() {
   const nav = useNavigation<any>();
   const { recent, owned, sealed } = useStore();
   const totals = combinedTotals(owned, sealed);
+  const more = useShowMore();
   const [box] = useBox();
   const boxSum = summarize(rateAll(box));
   const copies = totals.singles.copies + totals.sealed.items;
@@ -84,11 +86,11 @@ export default function Home() {
       <Panel style={{ padding: 22, gap: 16, borderRadius: radius.lg }}>
         <View style={h.badge}>
           <Ionicons name="archive-outline" size={16} color={colors.amber} />
-          <Text style={h.badgeText}>SHOEBOX MODE</Text>
+          <Text style={h.badgeText}>FREE PRICE CHECK</Text>
         </View>
-        <Text style={h.hero}>Found old Pokémon cards?</Text>
+        <Text style={h.hero}>What are your Pokémon cards worth?</Text>
         <Body>
-          Find out what your box is worth, and what to do with each card: sell it, get it graded, or keep it.
+          New to Pokémon cards? See the real price before you sell, so you don't get lowballed or scammed.
         </Body>
         <Btn
           kind="gold"
@@ -130,6 +132,15 @@ export default function Home() {
         </Panel>
       )}
 
+      <View style={h.grid}>
+        {tool('Scan a card', 'Not sure what it is? Take a photo', 'scan-outline', () => nav.navigate('Tabs', { screen: 'Scan' }), true)}
+        {tool('Price check', 'Is an offer fair?', 'pricetag-outline', () => nav.navigate('Tabs', { screen: 'Check' }))}
+        {tool('Where to sell', 'Online and shops near you', 'location-outline', () => nav.navigate('Tabs', { screen: 'Sell' }))}
+        {tool('Worth grading?', 'Estimate a PSA grade', 'speedometer-outline', () => nav.navigate('Tabs', { screen: 'GradeTab' }))}
+      </View>
+
+      {more ? (
+        <>
       <Panel style={{ gap: 12 }}>
         <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Look up a single card</Text>
         <SearchBox
@@ -264,6 +275,8 @@ export default function Home() {
           </Panel>
         </>
       )}
+        </>
+      ) : null}
       <Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', paddingVertical: 16 }}>Created by Arya Dharminkumar Bidja</Text>
     </Screen>
   );

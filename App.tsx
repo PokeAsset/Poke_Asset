@@ -42,13 +42,19 @@ import Sealed, { SealedSet } from './src/screens/Sealed';
 import Account from './src/screens/Account';
 import Seller from './src/screens/Seller';
 import Shoebox from './src/screens/Shoebox';
+import Check from './src/screens/Check';
+import Sell from './src/screens/Sell';
+import { useShowMore } from './src/features';
 
 export const rootRef = createNavigationContainerRef<any>();
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]> = {
-  Home: ['grid-outline', 'grid'],
+  Home: ['home-outline', 'home'],
+  Check: ['pricetag-outline', 'pricetag'],
+  Sell: ['location-outline', 'location'],
+  GradeTab: ['speedometer-outline', 'speedometer'],
   Assistant: ['sparkles-outline', 'sparkles'],
   Scan: ['scan-outline', 'scan'],
   eBay: ['pricetags-outline', 'pricetags'],
@@ -57,6 +63,9 @@ const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionico
 };
 
 function Tabs() {
+  const more = useShowMore();
+  // Hidden tabs stay registered (so links to them still work) but have no button in the tab bar.
+  const hide = more ? {} : { tabBarButton: () => null };
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -71,11 +80,14 @@ function Tabs() {
       })}
     >
       <Tab.Screen name="Home" component={Home} />
-      <Tab.Screen name="Assistant" component={Assistant} />
       <Tab.Screen name="Scan" component={Scan} />
-      <Tab.Screen name="eBay" component={EbayListings} options={{ title: 'eBay listings' }} />
-      <Tab.Screen name="Collection" component={MyCards} />
-      <Tab.Screen name="Alerts" component={Alerts} />
+      <Tab.Screen name="Check" component={Check} options={{ title: 'Price check' }} />
+      <Tab.Screen name="Sell" component={Sell} options={{ title: 'Where to sell' }} />
+      <Tab.Screen name="GradeTab" component={Grade} options={{ title: 'Grading' }} />
+      <Tab.Screen name="Assistant" component={Assistant} options={hide} />
+      <Tab.Screen name="eBay" component={EbayListings} options={{ title: 'eBay listings', ...hide }} />
+      <Tab.Screen name="Collection" component={MyCards} options={hide} />
+      <Tab.Screen name="Alerts" component={Alerts} options={hide} />
     </Tab.Navigator>
   );
 }

@@ -185,3 +185,9 @@ Recording a sale (My cards → Edit → Record a sale) now takes optional fees +
 - Logic is in `src/shoebox.ts` (rules of thumb at the top: grading check from $40 raw in Mint/Near Mint, sell alone from $5, lot from $1). The box is saved on the device by `src/shoeboxStore.ts`; no account is needed.
 - Home now leads with "Found old Pokémon cards?" and a Start my box button. Single-card search and the collector tools are still there under it.
 - The page title and descriptions in `public/index.html` were updated for the new focus. The Impact verification tags are kept.
+
+## Update 37: five main features, everything else hidden
+- The public app now shows five things: **What's in my box?**, **Scan a card**, **Price check** (find a card's value and check if an offer is fair), **Where to sell** (online options and partner shops by ZIP code) and **Worth grading?**. Plus feedback, privacy and terms.
+- All other screens stay in the code but are hidden from the menu, tabs and Home. To see them on your own device, open the site once with `?more=1` on the end (for example `https://your-site/?more=1`). `?more=0` hides them again. This only changes what is shown on that device; private data is still protected on the server.
+- New files: `src/screens/Check.tsx`, `src/screens/Sell.tsx`, `src/offer.ts` (offer rules and safe-selling tips), `src/nearby.ts` (ZIP matching), `src/features.ts` (the hide/show switch).
+- Partner shop entries in `src/shops.ts` can now also have `zip: '48104'` and `buysCards: true`. They show on Where to sell, ordered by how similar their ZIP is to the visitor's.
