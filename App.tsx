@@ -41,6 +41,7 @@ import Sets, { SetDetail } from './src/screens/Sets';
 import Sealed, { SealedSet } from './src/screens/Sealed';
 import Account from './src/screens/Account';
 import Seller from './src/screens/Seller';
+import Shoebox from './src/screens/Shoebox';
 
 export const rootRef = createNavigationContainerRef<any>();
 const Tab = createBottomTabNavigator();
@@ -179,6 +180,7 @@ export default function App() {
               <Stack.Screen name="Feedback" component={Feedback} />
               <Stack.Screen name="ImportExport" component={ImportExport} />
               <Stack.Screen name="Seller" component={Seller} />
+              <Stack.Screen name="Shoebox" component={Shoebox} />
             </Stack.Navigator>
             <MenuDrawer navigation={drawerNav} />
             <InstallHint />

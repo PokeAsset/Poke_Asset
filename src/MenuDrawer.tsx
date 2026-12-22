@@ -17,6 +17,10 @@ const stub = (title: string, eyebrow: string): [string, object] => ['Placeholder
 
 export const MENU: { section: string; items: Item[] }[] = [
   {
+    section: 'Shoebox',
+    items: [{ label: 'What\'s in my box?', icon: 'archive-outline', go: ['Shoebox'] }],
+  },
+  {
     section: 'Account',
     items: [{ label: 'Account / Sign in', icon: 'person-circle-outline', go: ['Account'] }],
   },

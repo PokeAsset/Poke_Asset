@@ -1,16 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, radius, themed } from '../theme';
-import { Body, Chip, Loading, Panel, Screen, SearchBox } from '../ui';
+import { Body, Btn, Chip, Loading, Panel, Screen, SearchBox } from '../ui';
 import { featuredCards, formatDate, formatMoney, formatPct, formatSigned, searchCards } from '../api';
 import { combinedTotals, priceFreshness } from '../portfolio';
 import { Card } from '../types';
 import { useStore } from '../store';
 import { CardRow, CardTile } from './CardDetail';
 import ShopCard from '../ShopCard';
+import { useBox } from '../shoeboxStore';
+import { rateAll, summarize } from '../shoebox';
 
 export function useCardSearch() {
   const [text, setText] = useState('');
@@ -44,14 +45,8 @@ export default function Home() {
   const nav = useNavigation<any>();
   const { recent, owned, sealed } = useStore();
   const totals = combinedTotals(owned, sealed);
-  const [welcomed, setWelcomed] = useState(true);
-  useEffect(() => {
-    AsyncStorage.getItem('pokeasset.welcomed').then((v) => setWelcomed(!!v)).catch(() => setWelcomed(true));
-  }, []);
-  const dismissWelcome = () => {
-    setWelcomed(true);
-    AsyncStorage.setItem('pokeasset.welcomed', '1').catch(() => {});
-  };
+  const [box] = useBox();
+  const boxSum = summarize(rateAll(box));
   const copies = totals.singles.copies + totals.sealed.items;
   const search = useCardSearch();
   const [featured, setFeatured] = useState<Card[]>([]);
@@ -87,18 +82,56 @@ export default function Home() {
   return (
     <Screen>
       <Panel style={{ padding: 22, gap: 16, borderRadius: radius.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <View style={h.badge}>
-            <Ionicons name="sparkles-outline" size={16} color={colors.amber} />
-            <Text style={h.badgeText}>CARD TERMINAL</Text>
-          </View>
-          <Text style={{ color: colors.muted, fontSize: 14 }}>Catalog synced from pokemontcg.io</Text>
+        <View style={h.badge}>
+          <Ionicons name="archive-outline" size={16} color={colors.amber} />
+          <Text style={h.badgeText}>SHOEBOX MODE</Text>
         </View>
-        <Text style={h.hero}>Start your vault.</Text>
+        <Text style={h.hero}>Found old Pokémon cards?</Text>
         <Body>
-          Search the full Pokémon TCG catalog, add what you own, and watch set completion and profit
-          build themselves.
+          Find out what your box is worth, and what to do with each card: sell it, get it graded, or keep it.
         </Body>
+        <Btn
+          kind="gold"
+          icon="archive-outline"
+          label={box.length ? 'Continue my box' : 'Start my box'}
+          onPress={() => nav.navigate('Shoebox')}
+        />
+        <Text style={{ color: colors.muted, fontSize: 14 }}>No account needed. Your box stays on this device.</Text>
+      </Panel>
+
+      <ShopCard />
+
+      {box.length > 0 ? (
+        <Pressable onPress={() => nav.navigate('Shoebox')}>
+          <Panel style={{ gap: 6 }}>
+            <Text style={{ color: colors.muted, letterSpacing: 3, fontWeight: '700', fontSize: 13 }}>YOUR BOX</Text>
+            <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800' }}>{formatMoney(boxSum.value)}</Text>
+            <Text style={{ color: colors.muted }}>
+              {boxSum.cards} card{boxSum.cards === 1 ? '' : 's'} · {boxSum.byVerdict.sell.count + boxSum.byVerdict.grade.count} worth a closer look
+            </Text>
+          </Panel>
+        </Pressable>
+      ) : (
+        <Panel style={{ gap: 12 }}>
+          <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>How it works</Text>
+          {[
+            ['search-outline', '1. Add the cards', 'Search by name or the number printed on each card.'],
+            ['cash-outline', '2. See what each is worth', 'Prices come from TCGplayer, lowered for condition, with eBay fees taken out.'],
+            ['list-outline', '3. Get a plan', 'Each card gets a suggestion: sell, check for grading, sell in a lot, or bulk.'],
+          ].map(([ic, t, d]) => (
+            <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+              <Ionicons name={ic as any} size={24} color={colors.amber} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontWeight: '700' }}>{t}</Text>
+                <Text style={{ color: colors.muted }}>{d}</Text>
+              </View>
+            </View>
+          ))}
+        </Panel>
+      )}
+
+      <Panel style={{ gap: 12 }}>
+        <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Look up a single card</Text>
         <SearchBox
           large
           value={search.text}
@@ -112,31 +145,6 @@ export default function Home() {
           ))}
         </View>
       </Panel>
-
-      <ShopCard />
-
-      {!welcomed && owned.length + sealed.length === 0 ? (
-        <Panel style={{ gap: 12 }}>
-          <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Welcome to PokéAsset</Text>
-          {[
-            ['search-outline', '1. Find a card', 'Search above, or tap Scan to identify one with your camera.'],
-            ['add-circle-outline', '2. Add what you own', 'Open a card and tap add. Enter what you paid to see profit and loss.'],
-            ['trending-up-outline', '3. Watch it grow', 'Prices refresh automatically. Set alerts and plan the sets you want to finish.'],
-          ].map(([ic, t, d]) => (
-            <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-              <Ionicons name={ic as any} size={24} color={colors.amber} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>{t}</Text>
-                <Text style={{ color: colors.muted }}>{d}</Text>
-              </View>
-            </View>
-          ))}
-          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
-            <Chip label="Import from a spreadsheet" onPress={() => { dismissWelcome(); nav.navigate('ImportExport'); }} />
-            <Chip label="Got it" onPress={dismissWelcome} />
-          </View>
-        </Panel>
-      ) : null}
 
       {owned.length + sealed.length > 0 ? (
         <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Collection' })}>
@@ -175,6 +183,7 @@ export default function Home() {
         </Panel>
       ) : (
         <>
+          <Text style={h.sectionTitle}>More tools</Text>
           <Pressable onPress={() => nav.navigate('Sets')} style={[h.wide, { borderColor: colors.tintGoldBorder }]}>
             <View style={h.toolIcon}>
               <Ionicons name="layers-outline" size={26} color={colors.amber} />

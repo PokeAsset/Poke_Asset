@@ -179,3 +179,9 @@ Recording a sale (My cards → Edit → Record a sale) now takes optional fees +
 - Each shop's link is `https://YOUR-SITE/?shop=<slug>`. Opening it shows a "Recommended by <shop>" card on Home with the shop's address, upcoming events, website and directions. The device remembers the shop.
 - Real (non-sample) shops are also listed on Home under "Local shops using PokéAsset".
 - Test it with `https://YOUR-SITE/?shop=example`.
+
+## Update 36: Shoebox mode (the app's new focus)
+- New screen `src/screens/Shoebox.tsx`: add the cards from an old box, and get a ranked list with a plan for each (sell, check for grading, sell in a lot, bulk, keep, or no price yet), a total value, eBay-fees-taken-out figures and links to sell.
+- Logic is in `src/shoebox.ts` (rules of thumb at the top: grading check from $40 raw in Mint/Near Mint, sell alone from $5, lot from $1). The box is saved on the device by `src/shoeboxStore.ts`; no account is needed.
+- Home now leads with "Found old Pokémon cards?" and a Start my box button. Single-card search and the collector tools are still there under it.
+- The page title and descriptions in `public/index.html` were updated for the new focus. The Impact verification tags are kept.
