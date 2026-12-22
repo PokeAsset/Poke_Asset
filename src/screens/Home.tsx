@@ -86,17 +86,22 @@ export default function Home() {
       <Panel style={{ padding: 22, gap: 16, borderRadius: radius.lg }}>
         <View style={h.badge}>
           <Ionicons name="archive-outline" size={16} color={colors.amber} />
-          <Text style={h.badgeText}>FREE PRICE CHECK</Text>
+          <Text style={h.badgeText}>STOP THE LOWBALL</Text>
         </View>
-        <Text style={h.hero}>What are your Pokémon cards worth?</Text>
+        <Text style={h.hero}>Found old Pokémon cards? Check them before you sell.</Text>
         <Body>
-          New to Pokémon cards? See the real price before you sell, so you don't get lowballed or scammed.
+          Found a binder in the attic? Find out what the cards are worth, then see if an offer is fair, before a reseller or a card shop lowballs you.
         </Body>
         <Btn
           kind="gold"
           icon="archive-outline"
           label={box.length ? 'Continue my box' : 'Start my box'}
           onPress={() => nav.navigate('Shoebox')}
+        />
+        <Btn
+          icon="pricetag-outline"
+          label="Someone made me an offer"
+          onPress={() => nav.navigate('Tabs', { screen: 'Check' })}
         />
         <Text style={{ color: colors.muted, fontSize: 14 }}>No account needed. Your box stays on this device.</Text>
       </Panel>
