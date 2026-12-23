@@ -6,6 +6,8 @@ import { Btn, Empty, Loading, PageHead, PhotoSlot, Panel, Screen, usePhoto } fro
 import { formatDate, formatMoney, matchCards } from '../api';
 import { identifyCard, identifySealed, searchSealed, CardGuess, SealedGuess, SealedItem } from '../server';
 import { Card } from '../types';
+import { useBox } from '../shoeboxStore';
+import { addItem } from '../shoebox';
 import { CardRow } from './CardDetail';
 
 function PhotoBox({ photo, emptyTitle, emptyText }: { photo: ReturnType<typeof usePhoto>; emptyTitle: string; emptyText: string }) {
@@ -33,6 +35,8 @@ export default function Scan() {
   const [error, setError] = useState('');
   const [guess, setGuess] = useState<CardGuess | null>(null);
   const [matches, setMatches] = useState<Card[] | null>(null);
+  const [, updateBox] = useBox();
+  const [added, setAdded] = useState(false);
 
   const identify = async () => {
     if (!photo.photo) return;
@@ -40,6 +44,7 @@ export default function Scan() {
     setError('');
     setGuess(null);
     setMatches(null);
+    setAdded(false);
     try {
       const g = await identifyCard(photo.photo);
       setGuess(g);
@@ -84,6 +89,24 @@ export default function Scan() {
           <Text style={{ color: colors.muted }}>
             {confText(guess.confidence)} {guess.notes ? `· ${guess.notes}` : ''}
           </Text>
+        </Panel>
+      ) : null}
+      {matches && matches.length > 0 ? (
+        <Panel border={colors.gold} style={{ gap: 10 }}>
+          <Text style={{ color: colors.gold, letterSpacing: 3, fontWeight: '700', fontSize: 13 }}>BEST MATCH</Text>
+          <CardRow card={matches[0]} onPress={() => nav.navigate('CardDetail', { card: matches[0] })} />
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            <Btn kind="gold" icon="pricetag-outline" label="Is the price fair?" onPress={() => nav.navigate('Tabs', { screen: 'Check', params: { card: matches[0] } })} />
+            <Btn
+              icon="archive-outline"
+              label={added ? 'Added to your box' : 'Add to my box'}
+              onPress={() => {
+                updateBox((p) => addItem(p, matches[0], 'Near Mint'));
+                setAdded(true);
+              }}
+            />
+          </View>
+          <Text style={{ color: colors.muted, fontSize: 13 }}>Not the right card? Pick another match below.</Text>
         </Panel>
       ) : null}
       {matches ? (
