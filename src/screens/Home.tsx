@@ -143,6 +143,7 @@ export default function Home() {
         {tool('Where to sell', 'Online and shops near you', 'location-outline', () => nav.navigate('Tabs', { screen: 'Sell' }))}
         {tool('Worth grading?', 'Estimate a PSA grade', 'speedometer-outline', () => nav.navigate('Tabs', { screen: 'GradeTab' }))}
       </View>
+      <Btn icon="shield-checkmark-outline" label="Got a message from a buyer? Scam check" onPress={() => nav.navigate('ScamCheck')} />
 
       {more ? (
         <>

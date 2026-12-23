@@ -9,7 +9,9 @@ import { track } from '../analytics';
 import { Card, Condition } from '../types';
 import { CONDITIONS, BoxItem, addItem, itemId, printingHint, rate, sellQuery } from '../shoebox';
 import { SCAM_TIPS, checkOffer } from '../offer';
-import { Gauge, TierPills } from '../PriceBits';
+import { AskingBox, Gauge, SoldButton, TierPills } from '../PriceBits';
+import { cardSummaryText, shareText } from '../share';
+import { notify } from '../ui';
 import { useBox } from '../shoeboxStore';
 import { useCardSearch } from './Home';
 
@@ -132,7 +134,7 @@ export default function Check() {
               </Text>
             )}
 
-            {r.unit != null ? <TierPills value={r.unit} /> : null}
+            {r.unit != null ? <TierPills value={r.unit} /> : <AskingBox card={card} />}
 
             <Text style={{ color: colors.muted, fontWeight: '700' }}>Condition</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -179,6 +181,18 @@ export default function Check() {
           </Panel>
 
           <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            <SoldButton card={card} />
+            {r.unit != null ? (
+              <Btn
+                icon="share-outline"
+                label="Share this price"
+                onPress={async () => {
+                  const out = await shareText('Card price', cardSummaryText(card.name, card.set.name, card.number, cond, r.unit as number));
+                  if (out === 'copied') notify('Copied', 'The price summary is copied. Paste it into a message.');
+                  else if (out === 'failed') notify('Could not share', 'Try again in your browser.');
+                }}
+              />
+            ) : null}
             <Btn icon="pricetags-outline" label="See eBay listings" onPress={() => open(ebaySearchUrl(sellQuery(card)))} />
             <Btn icon="open-outline" label="TCGplayer page" onPress={() => open(cardTcgplayerUrl(card))} />
             <Btn icon="location-outline" label="Where to sell" onPress={() => nav.navigate('Tabs', { screen: 'Sell' })} />
@@ -195,6 +209,7 @@ export default function Check() {
         </>
       ) : null}
 
+      <Btn icon="shield-checkmark-outline" label="Got a message from the buyer? Scam check" onPress={() => nav.navigate('ScamCheck')} />
       <Panel style={{ gap: 8 }}>
         <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>How to avoid getting scammed</Text>
         {SCAM_TIPS.map((t) => (

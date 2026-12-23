@@ -9,7 +9,9 @@ import { Card, Condition } from '../types';
 import { useBox } from '../shoeboxStore';
 import { BoxItem, addItem, itemId, rate } from '../shoebox';
 import { checkOffer } from '../offer';
-import { Gauge, NearbySell, TierPills } from '../PriceBits';
+import { AskingBox, Gauge, NearbySell, SoldButton, TierPills } from '../PriceBits';
+import { cardSummaryText, shareText } from '../share';
+import { notify } from '../ui';
 import { CardRow } from './CardDetail';
 
 function PhotoBox({ photo, emptyTitle, emptyText }: { photo: ReturnType<typeof usePhoto>; emptyTitle: string; emptyText: string }) {
@@ -73,6 +75,8 @@ export default function Scan() {
   const [showOthers, setShowOthers] = useState(false);
   const [, updateBox] = useBox();
   const [added, setAdded] = useState(false);
+  const [binder, setBinder] = useState(false);
+  const [binderAdded, setBinderAdded] = useState<string[]>([]);
 
   const identify = async () => {
     if (!photo.photo) return;
@@ -101,6 +105,27 @@ export default function Scan() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photo.photo]);
 
+  // Binder mode: a confident match is added straight to the box (once per photo). Unsure matches wait for you.
+  const autoDone = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!binder || !matches || !matches.length || !photo.uri || autoDone.current === photo.uri) return;
+    if ((guess?.confidence ?? 0) < 0.8) return;
+    autoDone.current = photo.uri;
+    updateBox((p) => addItem(p, matches[0], 'Near Mint'));
+    setBinderAdded((l) => [...l, `${matches[0].name} #${matches[0].number}`]);
+    setAdded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [binder, matches, guess]);
+
+  const nextCard = () => {
+    photo.clear();
+    setGuess(null);
+    setMatches(null);
+    setAdded(false);
+    setOfferText('');
+    setError('');
+  };
+
   const card = matches && matches.length ? matches[Math.min(pickIdx, matches.length - 1)] : null;
   const item: BoxItem | null = useMemo(() => (card ? { id: itemId(card, cond), card, qty: 1, condition: cond } : null), [card, cond]);
   const r = useMemo(() => (item ? rate(item) : null), [item]);
@@ -116,6 +141,21 @@ export default function Scan() {
         <View style={{ flex: 1 }}><Btn kind="gold" label="Take photo" icon="camera-outline" onPress={photo.shoot} /></View>
         <View style={{ flex: 1 }}><Btn label="Choose photo" icon="images-outline" onPress={photo.choose} /></View>
       </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <Chip label={binder ? 'Binder mode: ON' : 'Binder mode: off'} active={binder} onPress={() => { setBinder(!binder); autoDone.current = null; }} />
+        <Text style={{ color: colors.muted, flex: 1, fontSize: 13 }}>
+          {binder ? `Each clear scan is added to your box automatically. ${binderAdded.length} added so far.` : 'Turn on to add every scan to your box without tapping.'}
+        </Text>
+      </View>
+      {binder && binderAdded.length ? (
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: colors.green, fontWeight: '700' }}>Added: {binderAdded[binderAdded.length - 1]}</Text>
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            <Btn kind="gold" icon="scan-outline" label="Scan next card" onPress={nextCard} />
+            <Btn icon="archive-outline" label={`Open my box (${binderAdded.length})`} onPress={() => nav.navigate('Shoebox')} />
+          </View>
+        </View>
+      ) : null}
       {photo.error ? <Text style={{ color: colors.red }}>{photo.error}</Text> : null}
       {busy ? <Loading /> : null}
       {busy ? <Text style={{ color: colors.muted, textAlign: 'center' }}>Reading the card…</Text> : null}
@@ -144,9 +184,7 @@ export default function Scan() {
             <Text style={{ color: colors.muted }}>Market value</Text>
             <Text style={{ color: colors.text, fontSize: 40, fontWeight: '800' }}>{r.unit == null ? 'No price yet' : formatMoney(r.unit)}</Text>
           </View>
-          {r.unit != null ? <TierPills value={r.unit} /> : (
-            <Text style={{ color: colors.muted }}>This card has no price in the catalog yet. Check its eBay listings before agreeing to anything.</Text>
-          )}
+          {r.unit != null ? <TierPills value={r.unit} /> : <AskingBox card={card} />}
 
           {r.unit != null ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -177,6 +215,20 @@ export default function Scan() {
             </View>
           ) : null}
 
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            <SoldButton card={card} />
+            {r.unit != null ? (
+              <Btn
+                icon="share-outline"
+                label="Share this price"
+                onPress={async () => {
+                  const out = await shareText('Card price', cardSummaryText(card.name, card.set.name, card.number, cond, r.unit as number));
+                  if (out === 'copied') notify('Copied', 'The price summary is copied. Paste it into a message.');
+                  else if (out === 'failed') notify('Could not share', 'Try again in your browser.');
+                }}
+              />
+            ) : null}
+          </View>
           <Btn
             kind="gold"
             icon="add"

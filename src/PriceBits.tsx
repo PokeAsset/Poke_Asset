@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Text, TextInput, View } from 'react-native';
 import { colors, radius } from './theme';
-import { Btn } from './ui';
+import { Btn, Loading } from './ui';
+import { AskingRange, ebaySoldUrl, fetchAskingRange } from './fallback';
+import { sellQuery } from './shoebox';
+import { Card } from './types';
 import { formatMoney } from './api';
 import { ebayNet, priceTiers } from './offer';
 import { mapsLink, partnerShops, safeWebsite } from './shops';
@@ -27,6 +30,43 @@ export function TierPills({ value }: { value: number }) {
       {pill(colors.red, `Lowball: under ${formatMoney(t.lowball)}`)}
     </View>
   );
+}
+
+/** For a card with no catalog price: what sellers are asking on eBay now, clearly labeled as asking prices. */
+export function AskingBox({ card }: { card: Card }) {
+  const [state, setState] = useState<{ busy: boolean; range: AskingRange | null; error: boolean }>({ busy: true, range: null, error: false });
+  useEffect(() => {
+    let live = true;
+    setState({ busy: true, range: null, error: false });
+    fetchAskingRange(card)
+      .then((range) => live && setState({ busy: false, range, error: false }))
+      .catch(() => live && setState({ busy: false, range: null, error: true }));
+    return () => { live = false; };
+  }, [card.id]);
+  return (
+    <View style={{ gap: 8, backgroundColor: colors.tintSlot, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.amber }}>
+      <Text style={{ color: colors.amber, fontWeight: '800' }}>No catalog price yet. Here is what sellers are asking on eBay.</Text>
+      {state.busy ? <Loading /> : null}
+      {state.range ? (
+        <>
+          <Text style={{ color: colors.text, fontSize: 24, fontWeight: '800' }}>{formatMoney(state.range.low)} to {formatMoney(state.range.high)}</Text>
+          <Text style={{ color: colors.muted }}>Middle asking price about {formatMoney(state.range.median)}, from {state.range.count} current listings.</Text>
+        </>
+      ) : null}
+      {!state.busy && !state.range ? (
+        <Text style={{ color: colors.muted }}>{state.error ? 'Could not reach eBay right now.' : 'Not enough matching eBay listings to give a range.'}</Text>
+      ) : null}
+      <Text style={{ color: colors.muted, fontSize: 12 }}>
+        These are asking prices, not what cards sold for, and a search can include other printings. Use it as a rough guide only.
+      </Text>
+      <Btn icon="receipt-outline" label="See what it actually sold for" onPress={() => open(ebaySoldUrl(sellQuery(card)))} />
+    </View>
+  );
+}
+
+/** Opens eBay's sold listings for a card: real sale prices, free to look at. */
+export function SoldButton({ card }: { card: Card }) {
+  return <Btn icon="receipt-outline" label="See what it sold for on eBay" onPress={() => open(ebaySoldUrl(sellQuery(card)))} />;
 }
 
 /** Red-to-green bar with a marker at offer / value (0% to 120%). */

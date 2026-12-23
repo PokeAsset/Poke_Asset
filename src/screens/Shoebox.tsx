@@ -3,6 +3,7 @@ import { Image, Linking, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { colors } from '../theme';
 import { Btn, Chip, Loading, PageHead, Panel, Screen, SearchBox, notify } from '../ui';
+import { priceSummaryText, shareText } from '../share';
 import { cardTcgplayerUrl, formatMoney, variantList } from '../api';
 import { EBAY_DISCLOSURE, ebaySearchUrl } from '../server';
 import { track } from '../analytics';
@@ -50,6 +51,12 @@ export default function Shoebox() {
     }));
     const ok = openReport(buildReportHtml({ owned, sealed: [] }));
     if (!ok) notify('Could not open the report', 'Try again in a browser on a computer or phone.');
+  };
+
+  const shareBox = async () => {
+    const out = await shareText('My Pokémon card prices', priceSummaryText(rated));
+    if (out === 'copied') notify('Copied', 'Your price summary is copied. Paste it into a message.');
+    else if (out === 'failed') notify('Could not share', 'Try again in your browser.');
   };
 
   const V = sum.byVerdict;
@@ -157,6 +164,7 @@ export default function Shoebox() {
               Rules of thumb used above: a card is a grading check if it is Mint or Near Mint and worth ${GRADE_MIN}+ raw, worth selling alone from ${SELL_MIN}, a lot card from ${LOT_MIN}, and bulk below that. They are guesses, not facts.
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+              <Btn icon="share-outline" label="Share my prices" onPress={shareBox} />
               <Btn icon="print-outline" label="Print a value report" onPress={saveReport} />
               <Btn icon="location-outline" label="Where to sell" onPress={() => nav.navigate('Tabs', { screen: 'Sell' })} />
               <Btn icon="pricetag-outline" label="Check an offer" onPress={() => nav.navigate('Tabs', { screen: 'Check' })} />

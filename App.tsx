@@ -42,6 +42,7 @@ import Sealed, { SealedSet } from './src/screens/Sealed';
 import Account from './src/screens/Account';
 import Seller from './src/screens/Seller';
 import Shoebox from './src/screens/Shoebox';
+import ScamCheck from './src/screens/ScamCheck';
 import Check from './src/screens/Check';
 import Sell from './src/screens/Sell';
 import { useShowMore } from './src/features';
@@ -194,6 +195,7 @@ export default function App() {
               <Stack.Screen name="ImportExport" component={ImportExport} />
               <Stack.Screen name="Seller" component={Seller} />
               <Stack.Screen name="Shoebox" component={Shoebox} />
+              <Stack.Screen name="ScamCheck" component={ScamCheck} />
             </Stack.Navigator>
             <MenuDrawer navigation={drawerNav} />
             <InstallHint />

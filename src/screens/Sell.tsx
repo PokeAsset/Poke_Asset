@@ -130,6 +130,7 @@ export default function Sell() {
           <Text key={t} style={{ color: colors.text }}>• {t}</Text>
         ))}
         <Btn icon="pricetag-outline" label="Check a price first" onPress={() => nav.navigate('Tabs', { screen: 'Check' })} />
+        <Btn icon="shield-checkmark-outline" label="Scam check a buyer's message" onPress={() => nav.navigate('ScamCheck')} />
       </Panel>
     </Screen>
   );
