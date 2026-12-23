@@ -8,7 +8,8 @@ import { EBAY_DISCLOSURE, ebaySearchUrl } from '../server';
 import { track } from '../analytics';
 import { Card, Condition } from '../types';
 import { CONDITIONS, BoxItem, addItem, itemId, printingHint, rate, sellQuery } from '../shoebox';
-import { SCAM_TIPS, checkOffer, priceTiers } from '../offer';
+import { SCAM_TIPS, checkOffer } from '../offer';
+import { Gauge, TierPills } from '../PriceBits';
 import { useBox } from '../shoeboxStore';
 import { useCardSearch } from './Home';
 
@@ -21,24 +22,6 @@ const toNum = (s: string): number | null => {
 };
 
 const kindColor = (k: string) => (k === 'verylow' ? colors.red : k === 'low' ? colors.amber : k === 'high' ? colors.gold : colors.text);
-
-/** Red-to-green bar with a marker at offer / value (0% to 120%). */
-function Gauge({ ratio, color, label }: { ratio: number; color: string; label: string }) {
-  const pos = Math.max(0, Math.min(1, ratio / 1.2));
-  return (
-    <View style={{ gap: 6, paddingVertical: 4 }}>
-      <View style={{ height: 12, borderRadius: 6, flexDirection: 'row', overflow: 'hidden' }}>
-        <View style={{ flex: 50, backgroundColor: colors.red }} />
-        <View style={{ flex: 30, backgroundColor: colors.amber }} />
-        <View style={{ flex: 40, backgroundColor: colors.green }} />
-      </View>
-      <View style={{ height: 14 }}>
-        <View style={{ position: 'absolute', left: `${pos * 100}%` as any, marginLeft: -7, top: 0, width: 0, height: 0, borderLeftWidth: 7, borderRightWidth: 7, borderBottomWidth: 12, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: color }} />
-      </View>
-      <Text style={{ color, fontWeight: '800', textAlign: 'center' }}>{label} · {Math.round(ratio * 100)}% of estimated value</Text>
-    </View>
-  );
-}
 
 export default function Check() {
   const nav = useNavigation<any>();
@@ -87,14 +70,13 @@ export default function Check() {
   const printings = card ? variantList(card).filter((v) => v.market != null) : [];
   const offer = toNum(offerText);
   const result = r && r.unit != null && offer != null ? checkOffer(offer, r.unit) : null;
-  const tiers = r && r.unit != null ? priceTiers(r.unit) : null;
 
   return (
     <Screen>
       <PageHead
         eyebrow="Price check"
-        title="Is the price fair?"
-        text="Find your card to see what it's worth. Then type in what someone is offering you, and we'll tell you if it's a good deal or a lowball."
+        title="Is an offer fair?"
+        text="Check if someone is trying to lowball you. Find your card, then type the offer."
       />
 
       <Panel style={{ gap: 12 }}>
@@ -150,19 +132,7 @@ export default function Check() {
               </Text>
             )}
 
-            {tiers ? (
-              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                <View style={{ borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.tintSlot, borderWidth: 1, borderColor: colors.green }}>
-                  <Text style={{ color: colors.green, fontWeight: '700', fontSize: 13 }}>Good price: {formatMoney(tiers.good)}+</Text>
-                </View>
-                <View style={{ borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.tintSlot, borderWidth: 1, borderColor: colors.amber }}>
-                  <Text style={{ color: colors.amber, fontWeight: '700', fontSize: 13 }}>Fair price: {formatMoney(tiers.fair)}+</Text>
-                </View>
-                <View style={{ borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.tintSlot, borderWidth: 1, borderColor: colors.red }}>
-                  <Text style={{ color: colors.red, fontWeight: '700', fontSize: 13 }}>Lowball: under {formatMoney(tiers.lowball)}</Text>
-                </View>
-              </View>
-            ) : null}
+            {r.unit != null ? <TierPills value={r.unit} /> : null}
 
             <Text style={{ color: colors.muted, fontWeight: '700' }}>Condition</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
