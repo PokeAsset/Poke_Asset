@@ -27,6 +27,7 @@ export default function Shoebox() {
   const [cond, setCond] = useState<Condition>('Near Mint');
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [filter, setFilter] = useState<'all' | Verdict>('all');
 
   useEffect(() => {
     track('shoebox_open', 'Shoebox');
@@ -34,6 +35,8 @@ export default function Shoebox() {
 
   const rated = useMemo(() => rateAll(items), [items]);
   const sum = useMemo(() => summarize(rated), [rated]);
+  const keepAfterFees = useMemo(() => rated.reduce((n, r) => n + (r.net == null ? 0 : r.net * r.item.qty), 0), [rated]);
+  const shown = filter === 'all' ? rated : rated.filter((r) => r.verdict === filter);
   const inBox = (card: Card) => items.filter((x) => x.card.id === card.id).reduce((n, x) => n + x.qty, 0);
 
   const add = (card: Card) => {
@@ -101,7 +104,17 @@ export default function Shoebox() {
         <>
           <Panel border={colors.gold} style={{ gap: 8 }}>
             <Text style={{ color: colors.gold, letterSpacing: 3, fontWeight: '700', fontSize: 13 }}>YOUR BOX IS WORTH ABOUT</Text>
-            <Text style={{ color: colors.text, fontSize: 40, fontWeight: '800' }}>{formatMoney(sum.value)}</Text>
+            <View style={{ flexDirection: 'row', gap: 24, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <View>
+                <Text style={{ color: colors.muted, fontSize: 13 }}>Total value</Text>
+                <Text style={{ color: colors.text, fontSize: 40, fontWeight: '800' }}>{formatMoney(sum.value)}</Text>
+              </View>
+              <View>
+                <Text style={{ color: colors.muted, fontSize: 13 }}>If each card is sold alone on eBay, you keep about</Text>
+                <Text style={{ color: colors.green, fontSize: 28, fontWeight: '800' }}>{formatMoney(Math.round(keepAfterFees * 100) / 100)}</Text>
+                <Text style={{ color: colors.muted, fontSize: 12 }}>after eBay fees, before shipping</Text>
+              </View>
+            </View>
             <Text style={{ color: colors.muted }}>
               {sum.cards} card{sum.cards === 1 ? '' : 's'}{sum.unpriced ? ` · ${sum.unpriced} with no price yet` : ''}
             </Text>
@@ -118,7 +131,15 @@ export default function Shoebox() {
           </Panel>
 
           <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>2. Your cards, most valuable first</Text>
-          {rated.map((r) => (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Chip label={`All (${rated.length})`} active={filter === 'all'} onPress={() => setFilter('all')} />
+            <Chip label="Sell alone" active={filter === 'sell'} onPress={() => setFilter('sell')} />
+            <Chip label="Consider grading" active={filter === 'grade'} onPress={() => setFilter('grade')} />
+            <Chip label="Lots" active={filter === 'lot'} onPress={() => setFilter('lot')} />
+            <Chip label="Bulk" active={filter === 'bulk'} onPress={() => setFilter('bulk')} />
+          </View>
+          {shown.length === 0 ? <Text style={{ color: colors.muted }}>No cards in this group.</Text> : null}
+          {shown.map((r) => (
             <Row
               key={r.item.id}
               r={r}

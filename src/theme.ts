@@ -1,12 +1,12 @@
 export type Mode = 'dark' | 'light';
 
 const dark = {
-  bg: '#07090d',
-  card: '#0d1117',
-  panel: '#121821',
-  border: '#1c232e',
-  text: '#f1f5f9',
-  muted: '#8b95a5',
+  bg: '#000000',
+  card: '#0a0a0a',
+  panel: '#0a0a0a',
+  border: '#262626',
+  text: '#ffffff',
+  muted: '#d4d4d4',
   gold: '#dfb765',
   amber: '#f5b83d',
   orange: '#f58b4c',
@@ -20,7 +20,7 @@ const dark = {
   tintGold: '#1a1608',
   tintGoldBorder: '#6b5320',
   tintBlue: '#1b2230',
-  tintSlot: '#111720',
+  tintSlot: '#000000',
   tintIcon: '#161b24',
   bubbleUser: '#2a2210',
   bubbleBot: '#141a24',
@@ -89,7 +89,7 @@ export function themed<T extends object>(factory: () => T): T {
 }
 
 // Colours used to fake the orange -> pink -> purple gradient on titles.
-export const titleGradient = (): string[] => [colors.amber, colors.orange, colors.red, colors.pink, colors.purple];
+export const titleGradient = (): string[] => ['#facc15', '#f97316', '#ef4444', '#ec4899', '#a855f7'];
 
 export const radius = { sm: 12, md: 20, lg: 28, pill: 999 };
 export const mono = 'Menlo';

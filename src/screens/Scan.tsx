@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Image, Pressable, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { colors, radius } from '../theme';
-import { Btn, Empty, Loading, PageHead, PhotoSlot, Panel, Screen, usePhoto } from '../ui';
+import { Btn, Chip, Empty, GradientTitle, Loading, PageHead, PhotoSlot, Panel, Screen, usePhoto } from '../ui';
 import { formatDate, formatMoney, matchCards } from '../api';
 import { identifyCard, identifySealed, searchSealed, CardGuess, SealedGuess, SealedItem } from '../server';
-import { Card } from '../types';
+import { Card, Condition } from '../types';
+import { useBox } from '../shoeboxStore';
+import { BoxItem, addItem, itemId, rate } from '../shoebox';
+import { checkOffer } from '../offer';
+import { Gauge, NearbySell, TierPills } from '../PriceBits';
 import { CardRow } from './CardDetail';
 
 function PhotoBox({ photo, emptyTitle, emptyText }: { photo: ReturnType<typeof usePhoto>; emptyTitle: string; emptyText: string }) {
@@ -25,7 +29,37 @@ function PhotoBox({ photo, emptyTitle, emptyText }: { photo: ReturnType<typeof u
 const confText = (c?: number) =>
   c == null ? '' : c >= 0.8 ? 'High confidence' : c >= 0.5 ? 'Medium confidence — check the match' : 'Low confidence — check the match';
 
-/** Card scanner: photo -> Gemini reads the card -> catalog match -> price. */
+/** Photo frame with corner brackets, like a camera viewfinder. */
+function Frame({ uri, onPress }: { uri: string | null; onPress: () => void }) {
+  const c = { position: 'absolute' as const, width: 28, height: 28, borderColor: colors.muted };
+  return (
+    <Pressable onPress={onPress} style={{ height: 280, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+      {uri ? (
+        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+      ) : (
+        <Text style={{ color: colors.muted, textAlign: 'center', paddingHorizontal: 30 }}>Fill the frame with the card and keep the number at the bottom in view.</Text>
+      )}
+      <View style={[c, { top: 14, left: 14, borderTopWidth: 3, borderLeftWidth: 3 }]} />
+      <View style={[c, { top: 14, right: 14, borderTopWidth: 3, borderRightWidth: 3 }]} />
+      <View style={[c, { bottom: 14, left: 14, borderBottomWidth: 3, borderLeftWidth: 3 }]} />
+      <View style={[c, { bottom: 14, right: 14, borderBottomWidth: 3, borderRightWidth: 3 }]} />
+    </Pressable>
+  );
+}
+
+// Labels shown to people, and the condition each one is priced as.
+const LOOKS: { label: string; cond: Condition }[] = [
+  { label: 'Like New', cond: 'Near Mint' },
+  { label: 'Lightly Played', cond: 'Lightly Played' },
+  { label: 'Played', cond: 'Moderately Played' },
+  { label: 'Damaged', cond: 'Damaged' },
+];
+const toNum = (t: string): number | null => {
+  const n = Number(t.trim().replace(/^\$/, '').replace(/,/g, ''));
+  return t.trim() === '' || isNaN(n) || n < 0 ? null : n;
+};
+
+/** Card scanner: photo -> the AI reads the card -> catalog match -> price sheet (value, price bands, where to sell). */
 export default function Scan() {
   const nav = useNavigation<any>();
   const photo = usePhoto();
@@ -33,6 +67,12 @@ export default function Scan() {
   const [error, setError] = useState('');
   const [guess, setGuess] = useState<CardGuess | null>(null);
   const [matches, setMatches] = useState<Card[] | null>(null);
+  const [pickIdx, setPickIdx] = useState(0);
+  const [cond, setCond] = useState<Condition>('Near Mint');
+  const [offerText, setOfferText] = useState('');
+  const [showOthers, setShowOthers] = useState(false);
+  const [, updateBox] = useBox();
+  const [added, setAdded] = useState(false);
 
   const identify = async () => {
     if (!photo.photo) return;
@@ -40,6 +80,10 @@ export default function Scan() {
     setError('');
     setGuess(null);
     setMatches(null);
+    setAdded(false);
+    setPickIdx(0);
+    setOfferText('');
+    setShowOthers(false);
     try {
       const g = await identifyCard(photo.photo);
       setGuess(g);
@@ -51,50 +95,114 @@ export default function Scan() {
     }
   };
 
+  // Read the card as soon as a photo is added.
+  useEffect(() => {
+    if (photo.photo) identify();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo.photo]);
+
+  const card = matches && matches.length ? matches[Math.min(pickIdx, matches.length - 1)] : null;
+  const item: BoxItem | null = useMemo(() => (card ? { id: itemId(card, cond), card, qty: 1, condition: cond } : null), [card, cond]);
+  const r = useMemo(() => (item ? rate(item) : null), [item]);
+  const offer = toNum(offerText);
+  const result = r && r.unit != null && offer != null ? checkOffer(offer, r.unit) : null;
+  const kindColor = (k: string) => (k === 'verylow' ? colors.red : k === 'low' ? colors.amber : k === 'high' ? colors.gold : colors.green);
+
   return (
     <Screen>
-      <PageHead
-        eyebrow="Card scanner"
-        title="Scan a card, get its price"
-        text="Take or choose a photo of a Pokémon card. The AI reads the name and number, we match it against the catalog and show its market price."
-      />
-      <PhotoBox photo={photo} emptyTitle="No photo yet" emptyText="Fill the frame with the card and keep the bottom number line in view." />
-      <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
-        <Btn kind="gold" label="Take photo" icon="camera-outline" onPress={photo.shoot} />
-        <Btn label="Choose photo" icon="images-outline" onPress={photo.choose} />
+      <GradientTitle size={34}>Scan a card, get its price</GradientTitle>
+      <Frame uri={photo.uri} onPress={photo.choose} />
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flex: 1 }}><Btn kind="gold" label="Take photo" icon="camera-outline" onPress={photo.shoot} /></View>
+        <View style={{ flex: 1 }}><Btn label="Choose photo" icon="images-outline" onPress={photo.choose} /></View>
       </View>
       {photo.error ? <Text style={{ color: colors.red }}>{photo.error}</Text> : null}
-      {photo.uri ? (
-        <Btn kind="gold" label={busy ? 'Reading the card…' : 'Identify'} icon="search" disabled={busy} onPress={identify} />
-      ) : null}
       {busy ? <Loading /> : null}
+      {busy ? <Text style={{ color: colors.muted, textAlign: 'center' }}>Reading the card…</Text> : null}
       {error ? <Text style={{ color: colors.red, lineHeight: 22 }}>{error}</Text> : null}
-      {guess ? (
-        <Panel style={{ gap: 6 }}>
-          <Text style={{ color: colors.muted, letterSpacing: 3, fontWeight: '700', fontSize: 13 }}>WHAT THE AI READ</Text>
-          {guess.name ? (
-            <Text style={{ color: colors.text, fontSize: 18 }}>
-              {guess.name}
-              {guess.number ? ` · #${guess.number}${guess.printedTotal ? `/${guess.printedTotal}` : ''}` : ''}
-              {guess.setName ? ` · ${guess.setName}` : ''}
-            </Text>
-          ) : (
-            <Text style={{ color: colors.text }}>It could not read a Pokémon card in this photo.</Text>
+      {guess && !guess.name ? <Text style={{ color: colors.text }}>It could not read a Pokémon card in this photo. Try a clearer, straight-on photo of the whole card.</Text> : null}
+      {matches && matches.length === 0 ? <Text style={{ color: colors.muted }}>No catalog card matched. Try a clearer photo of the whole card.</Text> : null}
+
+      {card && r ? (
+        <Panel style={{ gap: 14 }}>
+          <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+            <Image source={{ uri: card.images.small }} style={{ width: 70, height: 98, borderRadius: 6 }} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800' }}>{card.name}</Text>
+              <Text style={{ color: colors.muted }}>{card.number}/{card.set.printedTotal ?? '?'} ({card.set.name})</Text>
+              {guess?.confidence != null && guess.confidence < 0.8 ? <Text style={{ color: colors.amber, fontSize: 13 }}>Check that this is your card.</Text> : null}
+            </View>
+          </View>
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {LOOKS.map((l) => (
+              <Chip key={l.label} label={l.label} active={cond === l.cond} onPress={() => setCond(l.cond)} />
+            ))}
+          </View>
+
+          <View>
+            <Text style={{ color: colors.muted }}>Market value</Text>
+            <Text style={{ color: colors.text, fontSize: 40, fontWeight: '800' }}>{r.unit == null ? 'No price yet' : formatMoney(r.unit)}</Text>
+          </View>
+          {r.unit != null ? <TierPills value={r.unit} /> : (
+            <Text style={{ color: colors.muted }}>This card has no price in the catalog yet. Check its eBay listings before agreeing to anything.</Text>
           )}
-          <Text style={{ color: colors.muted }}>
-            {confText(guess.confidence)} {guess.notes ? `· ${guess.notes}` : ''}
+
+          {r.unit != null ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <View style={{ borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.tintSlot, borderWidth: 1, borderColor: r.verdict === 'grade' ? colors.green : colors.border }}>
+                <Text style={{ color: r.verdict === 'grade' ? colors.green : colors.muted, fontWeight: '800', fontSize: 13 }}>
+                  Worth grading? {r.verdict === 'grade' ? 'Maybe, check it' : 'Probably not'}
+                </Text>
+              </View>
+              <Btn label="Estimate its grade" icon="speedometer-outline" onPress={() => nav.navigate('Tabs', { screen: 'GradeTab', params: { card } })} />
+            </View>
+          ) : null}
+
+          <NearbySell value={r.unit} />
+
+          {r.unit != null ? (
+            <View style={{ gap: 8 }}>
+              <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Did someone make you an offer?</Text>
+              <TextInput
+                value={offerText}
+                onChangeText={setOfferText}
+                keyboardType="decimal-pad"
+                placeholder="Offer in dollars, like 25"
+                placeholderTextColor={colors.muted}
+                style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10, color: colors.text, fontSize: 18 }}
+              />
+              {result ? <Gauge ratio={result.ratio} color={kindColor(result.kind)} label={result.headline} /> : <Gauge ratio={0.6} color={colors.muted} label="Type an offer to see where it lands" />}
+              {result ? <Text style={{ color: colors.text }}>{result.text}</Text> : null}
+            </View>
+          ) : null}
+
+          <Btn
+            kind="gold"
+            icon="add"
+            label={added ? 'Added to your box' : 'Add to My Box'}
+            onPress={() => {
+              updateBox((p) => addItem(p, card, cond));
+              setAdded(true);
+            }}
+          />
+          {matches && matches.length > 1 ? (
+            <View style={{ gap: 6 }}>
+              <Pressable onPress={() => setShowOthers(!showOthers)}>
+                <Text style={{ color: colors.gold, fontWeight: '700' }}>{showOthers ? 'Hide other matches' : 'Not your card? See other matches'}</Text>
+              </Pressable>
+              {showOthers
+                ? matches.slice(0, 8).map((c, i) => (
+                    <Pressable key={c.id} onPress={() => { setPickIdx(i); setShowOthers(false); setAdded(false); }}>
+                      <Text style={{ color: i === pickIdx ? colors.gold : colors.text, paddingVertical: 4 }}>{c.name} · {c.set.name} #{c.number}</Text>
+                    </Pressable>
+                  ))
+                : null}
+            </View>
+          ) : null}
+          <Text style={{ color: colors.muted, fontSize: 12 }}>
+            Estimates from TCGplayer Near Mint market prices, lowered for condition by a rule of thumb. Not sold prices, and not an offer.
           </Text>
-        </Panel>
-      ) : null}
-      {matches ? (
-        <Panel>
-          {matches.length === 0 ? (
-            <Text style={{ color: colors.muted }}>No catalog card matched. Try a clearer photo of the whole card.</Text>
-          ) : (
-            matches.slice(0, 8).map((c) => (
-              <CardRow key={c.id} card={c} onPress={() => nav.navigate('CardDetail', { card: c })} />
-            ))
-          )}
         </Panel>
       ) : null}
     </Screen>

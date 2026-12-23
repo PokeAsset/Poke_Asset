@@ -1,3 +1,4 @@
+import { NearbySell } from '../PriceBits';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Text, TextInput, View } from 'react-native';
 import { colors, mono, radius } from '../theme';
@@ -250,6 +251,10 @@ export default function Grade({ route }: any) {
                 </View>
               ))}
             </View>
+          </Panel>
+
+          <Panel style={{ gap: 12 }}>
+            <NearbySell value={toNum(prices.raw)} />
           </Panel>
 
           <Panel style={{ gap: 12 }}>

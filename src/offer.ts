@@ -55,6 +55,14 @@ export function checkOffer(offer: number, value: number): OfferResult | null {
   };
 }
 
+/** Price bands for one card, using the same rules of thumb as checkOffer. */
+export function priceTiers(value: number): { good: number; fair: number; lowball: number } | null {
+  if (!(value > 0) || !isFinite(value)) return null;
+  const benchmark = value >= 3 ? ebayNet(value) : value * 0.6;
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return { good: r(benchmark), fair: r(benchmark * 0.8), lowball: r(value * 0.5) };
+}
+
 /** General safe-selling reminders. Common sense, not legal advice. */
 export const SCAM_TIPS: string[] = [
   'Check the price yourself before you answer. Anyone who rushes you ("today only") is a warning sign.',

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Linking, Text, TextInput, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { colors, radius } from '../theme';
 import { Btn, Chip, Loading, PageHead, Panel, Screen, SearchBox } from '../ui';
 import { cardTcgplayerUrl, formatDate, formatMoney, priceAge, priceDetail, variantList } from '../api';
@@ -9,6 +9,7 @@ import { track } from '../analytics';
 import { Card, Condition } from '../types';
 import { CONDITIONS, BoxItem, addItem, itemId, printingHint, rate, sellQuery } from '../shoebox';
 import { SCAM_TIPS, checkOffer } from '../offer';
+import { Gauge, TierPills } from '../PriceBits';
 import { useBox } from '../shoeboxStore';
 import { useCardSearch } from './Home';
 
@@ -24,6 +25,7 @@ const kindColor = (k: string) => (k === 'verylow' ? colors.red : k === 'low' ? c
 
 export default function Check() {
   const nav = useNavigation<any>();
+  const route = useRoute<any>();
   const search = useCardSearch();
   const [, updateBox] = useBox();
   const [card, setCard] = useState<Card | null>(null);
@@ -35,6 +37,19 @@ export default function Check() {
   useEffect(() => {
     track('price_check_open', 'Check');
   }, []);
+
+  // A card sent here from Scan.
+  const sent: Card | undefined = route.params?.card;
+  useEffect(() => {
+    if (sent) {
+      setCard(sent);
+      setVariant(undefined);
+      setOfferText('');
+      setAdded(false);
+      nav.setParams({ card: undefined });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sent?.id]);
 
   const pick = (c: Card) => {
     setCard(c);
@@ -60,8 +75,8 @@ export default function Check() {
     <Screen>
       <PageHead
         eyebrow="Price check"
-        title="Is the price fair?"
-        text="Find your card to see what it's worth. Then type in what someone is offering you, and we'll tell you if it's a good deal or a lowball."
+        title="Is an offer fair?"
+        text="Check if someone is trying to lowball you. Find your card, then type the offer."
       />
 
       <Panel style={{ gap: 12 }}>
@@ -117,6 +132,8 @@ export default function Check() {
               </Text>
             )}
 
+            {r.unit != null ? <TierPills value={r.unit} /> : null}
+
             <Text style={{ color: colors.muted, fontWeight: '700' }}>Condition</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {CONDITIONS.map((k) => (
@@ -149,6 +166,7 @@ export default function Check() {
             {r.unit == null && offerText ? (
               <Text style={{ color: colors.muted }}>We need a price for the card before we can judge an offer.</Text>
             ) : null}
+            {result ? <Gauge ratio={result.ratio} color={kindColor(result.kind)} label={result.headline} /> : null}
             {result ? (
               <View style={{ gap: 6, borderLeftWidth: 4, borderLeftColor: kindColor(result.kind), paddingLeft: 12 }}>
                 <Text style={{ color: kindColor(result.kind), fontWeight: '800', fontSize: 18 }}>{result.headline}</Text>
