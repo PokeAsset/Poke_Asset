@@ -65,7 +65,7 @@ const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionico
 function Tabs() {
   const more = useShowMore();
   // Hidden tabs stay registered (so links to them still work) but have no button in the tab bar.
-  const hide = more ? {} : { tabBarButton: () => null };
+  const hide = more ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: 'none' as const } };
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -73,7 +73,8 @@ function Tabs() {
         tabBarActiveTintColor: colors.amber,
         tabBarInactiveTintColor: colors.text,
         tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontSize: 12 },
+        tabBarLabelStyle: { fontSize: 11 },
+        tabBarAllowFontScaling: false,
         tabBarIcon: ({ focused, color, size }) => (
           <Ionicons name={ICONS[route.name][focused ? 1 : 0]} size={size + 4} color={color} />
         ),
