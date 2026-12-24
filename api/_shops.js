@@ -4,8 +4,12 @@
 const { limited, send } = require('./_util');
 const { buildQuery, parseOverpass } = require('./_shopsLib');
 
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-async function timedFetch(url, opts = {}, ms = 14000) {
+const OVERPASS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
+async function timedFetch(url, opts = {}, ms = 13000) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
   try {
@@ -27,7 +31,9 @@ async function overpass(query) {
         body: 'data=' + encodeURIComponent(query),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return await r.json();
+      const j = await r.json();
+      if (j && typeof j.remark === 'string' && /runtime error|timed out|out of memory/i.test(j.remark) && !(j.elements || []).length) throw new Error('busy');
+      return j;
     } catch (e) {
       last = e;
     }
@@ -48,10 +54,10 @@ module.exports = async (req, res) => {
     const lat = p && parseFloat(p.latitude);
     const lon = p && parseFloat(p.longitude);
     if (!isFinite(lat) || !isFinite(lon)) return send(res, 404, { error: 'That ZIP code was not found.' });
-    const json = await overpass(buildQuery(lat, lon, 40000));
+    const json = await overpass(buildQuery(lat, lon, 32000));
     const shops = parseOverpass(json, lat, lon, 15);
     res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
-    return send(res, 200, { ok: true, zip, place: p['place name'] ? `${p['place name']}, ${p['state abbreviation'] || ''}`.trim() : zip, shops, source: 'OpenStreetMap', radiusMiles: 25 });
+    return send(res, 200, { ok: true, zip, place: p['place name'] ? `${p['place name']}, ${p['state abbreviation'] || ''}`.trim() : zip, shops, source: 'OpenStreetMap', radiusMiles: 20 });
   } catch (e) {
     return send(res, 502, { error: 'Could not look up shops right now. Try again in a minute.', detail: String((e && e.message) || e).slice(0, 200) });
   }

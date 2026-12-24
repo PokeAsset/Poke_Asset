@@ -117,7 +117,7 @@ export function LocalShopsList({ zip, value }: { zip: string; value?: number | n
     setState({ busy: true, data: null, error: '' });
     fetchLocalShops(zip)
       .then((data) => live && setState({ busy: false, data, error: '' }))
-      .catch((e: any) => live && setState({ busy: false, data: null, error: e?.message ?? 'Could not look up shops right now.' }));
+      .catch(() => live && setState({ busy: false, data: null, error: 'The free map service is busy right now. Wait a minute and try again, or use the map search button below.' }));
     return () => { live = false; };
   }, [zip]);
   if (!valid) return null;

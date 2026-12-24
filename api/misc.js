@@ -11,6 +11,7 @@ const ROUTES = {
   cardprices: () => require('./_cardprices'),
   'ebay-deletion': () => require('./_ebay-deletion'),
   shops: () => require('./_shops'),
+  loginalert: () => require('./_loginalert'),
 };
 
 module.exports = async (req, res) => {

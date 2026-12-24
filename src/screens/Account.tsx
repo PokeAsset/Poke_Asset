@@ -9,7 +9,7 @@ import { useStore } from '../store';
 import { deleteAccountOnServer } from '../server';
 import { useNavigation } from '@react-navigation/native';
 
-const MODES = ['Sign in', 'Create account'];
+const MODES = ['Sign in', 'Create account', 'Email code'];
 
 const STATUS_TEXT: Record<CloudStatus, string> = {
   off: 'Accounts are not available right now.',
@@ -79,6 +79,29 @@ export default function Account() {
   const [confirmClear, setConfirmClear] = useState(false);
 
   const creating = mode === MODES[1];
+  const codeMode = mode === MODES[2];
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+
+  const sendCode = async () => {
+    if (busy) return;
+    setMsg(null);
+    setBusy(true);
+    const r = await auth.sendCode(email);
+    setBusy(false);
+    setMsg({ ok: r.ok, text: r.message ?? (r.ok ? 'Code sent.' : 'Something went wrong.') });
+    if (r.ok) setCodeSent(true);
+  };
+  const checkCode = async () => {
+    if (busy) return;
+    setMsg(null);
+    setBusy(true);
+    const r = await auth.verifyCode(email, code);
+    setBusy(false);
+    if (!r.ok) return setMsg({ ok: false, text: r.message ?? 'Something went wrong.' });
+    setCode('');
+    setCodeSent(false);
+  };
 
   const submit = async () => {
     if (busy) return;
@@ -185,8 +208,20 @@ export default function Account() {
   } else if (auth.status === 'out') {
     body = (
       <Panel style={{ gap: 14 }}>
-        <Segmented options={MODES} value={mode} onChange={(m) => { setMode(m); setMsg(null); }} />
+        <Segmented options={MODES} value={mode} onChange={(m) => { setMode(m); setMsg(null); setCodeSent(false); }} />
         <Field label="Email" value={email} onChangeText={setEmail} email />
+        {codeMode ? (
+          <>
+            {codeSent ? <Field label="6-digit code from the email" value={code} onChangeText={setCode} onSubmit={checkCode} /> : null}
+            {msg ? <Note ok={msg.ok} text={msg.text} /> : null}
+            <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+              {codeSent ? <Btn kind="gold" icon="log-in-outline" label={busy ? 'Please wait…' : 'Verify and sign in'} disabled={busy} onPress={checkCode} /> : null}
+              <Btn kind={codeSent ? undefined : 'gold'} icon="mail-outline" label={busy ? 'Please wait…' : codeSent ? 'Send a new code' : 'Email me a code'} disabled={busy} onPress={sendCode} />
+            </View>
+            <Text style={a.small}>No password needed. We email a 6-digit code that works once and expires. New here? The same code creates your account.</Text>
+          </>
+        ) : (
+          <>
         <Field label="Password" value={pw} onChangeText={setPw} secure onSubmit={creating ? undefined : submit} />
         {creating ? <Field label="Type the password again" value={pw2} onChangeText={setPw2} secure onSubmit={submit} /> : null}
         {msg ? <Note ok={msg.ok} text={msg.text} /> : null}
@@ -199,6 +234,8 @@ export default function Account() {
             ? 'Use at least 8 characters. We never see your password. It goes straight to the account service.'
             : 'No account yet? Pick “Create account” above. Without one, your collection stays on this device only.'}
         </Text>
+          </>
+        )}
       </Panel>
     );
   } else {

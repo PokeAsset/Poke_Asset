@@ -144,6 +144,11 @@ export default function Home() {
         {tool('Worth grading?', 'Estimate a PSA grade', 'speedometer-outline', () => nav.navigate('Tabs', { screen: 'GradeTab' }))}
       </View>
       <Btn icon="shield-checkmark-outline" label="Got a message from a buyer? Scam check" onPress={() => nav.navigate('ScamCheck')} />
+      <Panel style={{ gap: 8 }}>
+        <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Ask the assistant</Text>
+        <Text style={{ color: colors.muted }}>Ask about your cards, prices, selling, grading or whether a deal looks right. It can look up live prices.</Text>
+        <Btn kind="gold" icon="chatbubbles-outline" label="Open the assistant" onPress={() => nav.navigate('Tabs', { screen: 'Assistant' })} />
+      </Panel>
 
       {more ? (
         <>

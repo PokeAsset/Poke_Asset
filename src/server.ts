@@ -216,6 +216,15 @@ export async function identifyBinder(photo: PhotoData): Promise<BinderGuess> {
   return { ...r, cards: Array.isArray(r?.cards) ? r.cards.filter((c) => c && typeof c.name === 'string' && c.name.trim()).slice(0, 12) : [] };
 }
 
+/** Asks the server to email the signed-in person a "new sign-in" notice. Best effort: it never blocks signing in. */
+export async function sendLoginAlert(token: string): Promise<void> {
+  try {
+    await fetch(`${BASE}/api/loginalert`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' });
+  } catch {
+    // ignore
+  }
+}
+
 export type LocalShop = {
   name: string;
   address: string;

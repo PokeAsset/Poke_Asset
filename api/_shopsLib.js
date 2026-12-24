@@ -14,7 +14,7 @@ function buildQuery(lat, lon, meters) {
   return (
     '[out:json][timeout:20];(' +
     `nw["shop"~"^(games|collector|hobby|toys|comic|video_games)$"]${around};` +
-    `nw["name"~"pok[eé]mon|trading card|tcg|card (shop|shoppe|vault|cave|kingdom|world|zone)|cards? &|collectible",i]${around};` +
+    `nw["shop"]["name"~"pok[eé]mon|tcg|trading card|cards|collectible",i]${around};` +
     ');out center 120;'
   );
 }

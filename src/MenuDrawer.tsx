@@ -26,6 +26,7 @@ export const MENU: { section: string; items: Item[] }[] = [
       { label: 'Price check', icon: 'pricetag-outline', go: tab('Check') },
       { label: 'Where to sell', icon: 'location-outline', go: tab('Sell') },
       { label: 'Scam check a message', icon: 'shield-checkmark-outline', go: ['ScamCheck'] },
+      { label: 'Ask the assistant', icon: 'chatbubbles-outline', go: tab('Assistant') },
       { label: 'Is it worth grading?', icon: 'speedometer-outline', go: tab('GradeTab') },
     ],
   },

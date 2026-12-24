@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getAuthConfig } from './server';
+import { getAuthConfig, sendLoginAlert } from './server';
 
 /**
  * Email + password accounts through Supabase Auth. The app talks to Supabase directly, so passwords
@@ -26,6 +26,10 @@ type Auth = {
   /** A current access token for server calls that act as the signed-in person (null if signed out). */
   getAccessToken: () => Promise<string | null>;
   resetPassword: (email: string) => Promise<AuthResult>;
+  /** Emails a 6-digit sign-in code (no password needed). */
+  sendCode: (email: string) => Promise<AuthResult>;
+  /** Finishes signing in with the code from the email. */
+  verifyCode: (email: string, code: string) => Promise<AuthResult>;
   setNewPassword: (password: string) => Promise<AuthResult>;
   /** Call the account database as the signed-in person. */
   rest: (path: string, init?: RequestInit, anon?: boolean) => Promise<Response>;
@@ -193,6 +197,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const s = res.ok ? toSession(json) : null;
         if (!s) return { ok: false, message: messageOf(json, res.status) };
         await keep(s);
+        void sendLoginAlert(s.accessToken);
+        return { ok: true };
+      } catch {
+        return { ok: false, message: NETWORK };
+      }
+    },
+    [keep],
+  );
+
+  const sendCode = useCallback(async (email: string): Promise<AuthResult> => {
+    const c = cfgRef.current;
+    if (!c) return { ok: false, message: 'Accounts are not set up on this site yet.' };
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return { ok: false, message: 'Enter a valid email address.' };
+    try {
+      const { res, json } = await gotrue(c, 'otp', { email: email.trim(), create_user: true });
+      if (!res.ok) return { ok: false, message: messageOf(json, res.status) };
+      return { ok: true, message: 'We emailed you a 6-digit code. It can take a minute. Check your spam folder too.' };
+    } catch {
+      return { ok: false, message: NETWORK };
+    }
+  }, []);
+
+  const verifyCode = useCallback(
+    async (email: string, code: string): Promise<AuthResult> => {
+      const c = cfgRef.current;
+      if (!c) return { ok: false, message: 'Accounts are not set up on this site yet.' };
+      const token = code.replace(/\D/g, '');
+      if (token.length < 6) return { ok: false, message: 'Type the 6-digit code from the email.' };
+      try {
+        const { res, json } = await gotrue(c, 'verify', { type: 'email', email: email.trim(), token });
+        const s = res.ok ? toSession(json) : null;
+        if (!s) return { ok: false, message: /expired|invalid/i.test(String(json?.msg || json?.error_description || json?.message || '')) ? 'That code is wrong or has expired. Ask for a new one.' : messageOf(json, res.status) };
+        await keep(s);
+        void sendLoginAlert(s.accessToken);
         return { ok: true };
       } catch {
         return { ok: false, message: NETWORK };
@@ -326,8 +364,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const getAccessToken = useCallback(async () => (await validSession())?.accessToken ?? null, [validSession]);
 
   const value = useMemo<Auth>(
-    () => ({ status, session, recovering: !!recoveryToken, signIn, signUp, signOut, getAccessToken, resetPassword, setNewPassword, rest, uploadPhoto }),
-    [status, session, recoveryToken, signIn, signUp, signOut, getAccessToken, resetPassword, setNewPassword, rest, uploadPhoto],
+    () => ({ status, session, recovering: !!recoveryToken, signIn, signUp, signOut, getAccessToken, resetPassword, sendCode, verifyCode, setNewPassword, rest, uploadPhoto }),
+    [status, session, recoveryToken, signIn, signUp, signOut, getAccessToken, resetPassword, sendCode, verifyCode, setNewPassword, rest, uploadPhoto],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

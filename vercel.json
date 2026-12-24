@@ -19,6 +19,7 @@
     { "source": "/api/cardprices", "destination": "/api/misc" },
     { "source": "/api/ebay-deletion", "destination": "/api/misc" },
     { "source": "/api/shops", "destination": "/api/misc" },
+    { "source": "/api/loginalert", "destination": "/api/misc" },
     { "source": "/api/refresh-cards", "destination": "/api/refresh?part=cards" },
     {
       "source": "/((?!api/).*)",
