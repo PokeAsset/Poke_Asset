@@ -6,7 +6,8 @@ import { Btn, Loading, notify } from './ui';
 import { AskingRange, ebaySoldUrl, fetchAskingRange } from './fallback';
 import { sellQuery } from './shoebox';
 import { Card } from './types';
-import { LocalShop, LocalShops, fetchLocalShops } from './server';
+import { AuthRead, LocalShop, LocalShops, checkAuthenticity, fetchLocalShops } from './server';
+import { PhotoData } from './ui';
 import { copyText } from './share';
 import { AUTH_CHECKS, CASH_RANGE, CREDIT_RANGE, VINTAGE_ROWS, VINTAGE_WARNING, canBeShadowless, counterOffer, ebayTitle, isVintage, listingDescription, payoutRange } from './extras';
 import { formatMoney } from './api';
@@ -243,18 +244,81 @@ export function VintagePanel({ card }: { card: Card }) {
   );
 }
 
-/** Quick "is it real?" checklist the owner ticks off. It cannot prove a card is real. */
-export function AuthPanel() {
-  const [openIt, setOpenIt] = useState(false);
+const AUTH_LOOK: Record<string, { title: string; color: string }> = {
+  no_flags: { title: 'No obvious red flags', color: colors.green },
+  some_flags: { title: 'Some red flags: look closer', color: colors.amber },
+  likely_fake: { title: 'Signs this may be a fake', color: colors.red },
+  cannot_tell: { title: "Can't tell from this photo", color: colors.muted },
+};
+
+/**
+ * "Is it real?": an AI screening of the scan photo plus a checklist the owner ticks off.
+ * One phone photo cannot prove a card is real or fake, and the panel says so.
+ */
+export function AuthPanel({ photo, hint }: { photo?: PhotoData | null; hint?: string }) {
+  const [openIt, setOpenIt] = useState(!!photo);
   const [done, setDone] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState(false);
+  const [read, setRead] = useState<AuthRead | null>(null);
+  const [err, setErr] = useState('');
   const n = Object.values(done).filter(Boolean).length;
+  useEffect(() => {
+    setRead(null);
+    setErr('');
+  }, [photo?.uri]);
+  const run = async () => {
+    if (!photo || busy) return;
+    setBusy(true);
+    setErr('');
+    setRead(null);
+    try {
+      setRead(await checkAuthenticity(photo, hint));
+    } catch (e: any) {
+      setErr(e?.message ?? 'The check failed. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const look = read ? AUTH_LOOK[read.verdict] : null;
   return (
-    <View style={{ gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 14 }}>
+    <View style={{ gap: 8, borderWidth: 1, borderColor: look?.color ?? colors.border, borderRadius: radius.md, padding: 14 }}>
       <Pressable onPress={() => setOpenIt(!openIt)}>
-        <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>Is it real? Quick check ({n}/{AUTH_CHECKS.length}) {openIt ? '▲' : '▼'}</Text>
+        <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>Real or fake? {openIt ? '▲' : '▼'}</Text>
       </Pressable>
       {openIt ? (
         <>
+          {photo ? (
+            <>
+              <Btn kind="gold" icon="shield-checkmark-outline" label={busy ? 'Looking closely…' : read ? 'Check again' : 'Check this photo for signs of a fake'} disabled={busy} onPress={run} />
+              {busy ? <Loading /> : null}
+              {err ? <Text style={{ color: colors.red }}>{err}</Text> : null}
+              {read && look ? (
+                <View style={{ gap: 6 }}>
+                  <Text style={{ color: look.color, fontSize: 20, fontWeight: '800' }}>{look.title}</Text>
+                  {read.summary ? <Text style={{ color: colors.text }}>{read.summary}</Text> : null}
+                  {read.flags?.length ? (
+                    <>
+                      <Text style={{ color: colors.red, fontWeight: '700' }}>What looks wrong</Text>
+                      {read.flags.map((f) => <Text key={f} style={{ color: colors.text }}>• {f}</Text>)}
+                    </>
+                  ) : null}
+                  {read.looksGood?.length ? (
+                    <>
+                      <Text style={{ color: colors.green, fontWeight: '700' }}>What looks normal</Text>
+                      {read.looksGood.map((f) => <Text key={f} style={{ color: colors.text }}>• {f}</Text>)}
+                    </>
+                  ) : null}
+                  {read.cannotJudge?.length ? <Text style={{ color: colors.muted, fontSize: 13 }}>Could not judge: {read.cannotJudge.join(', ')}.</Text> : null}
+                  <Text style={{ color: colors.muted, fontSize: 12 }}>
+                    An AI screening of one photo, not proof. Even "no obvious red flags" does not mean a card is real, and a warning does not prove it is fake. Only a grading company or an expert can authenticate a card. Do not use this result to tell a buyer a card is genuine.
+                  </Text>
+                </View>
+              ) : null}
+            </>
+          ) : (
+            <Text style={{ color: colors.muted, fontSize: 13 }}>Scan a card to let the AI look at your photo. You can also use the checklist below.</Text>
+          )}
+          <Text style={{ color: colors.muted, fontWeight: '700', marginTop: 4 }}>Check it yourself ({n}/{AUTH_CHECKS.length})</Text>
           <Text style={{ color: colors.muted, fontSize: 13 }}>
             Compare with a card you know is real. If a buyer says yours is fake to lower the price, these are things you can point to.
           </Text>
@@ -267,9 +331,6 @@ export function AuthPanel() {
               </View>
             </Pressable>
           ))}
-          <Text style={{ color: colors.muted, fontSize: 12 }}>
-            A checklist, not proof. Only a grading company or an expert can authenticate a card. If several of these look wrong, do not sell it as real until it has been checked.
-          </Text>
         </>
       ) : null}
     </View>

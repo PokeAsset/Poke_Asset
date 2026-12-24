@@ -202,6 +202,15 @@ export async function identifyCard(photo: PhotoData): Promise<CardGuess> {
   return (await post<{ result: CardGuess }>('/api/vision', { task: 'card', images: [img(photo)] })).result;
 }
 
+export type AuthVerdict = 'no_flags' | 'some_flags' | 'likely_fake' | 'cannot_tell';
+export type AuthRead = { verdict: AuthVerdict; confidence?: number; flags?: string[]; looksGood?: string[]; cannotJudge?: string[]; summary?: string };
+/** AI screening of a card photo for counterfeit red flags. Not proof either way. */
+export async function checkAuthenticity(photo: PhotoData, hint?: string): Promise<AuthRead> {
+  const r = (await post<{ result: AuthRead }>('/api/vision', { task: 'authenticity', images: [img(photo)], hint })).result;
+  const ok: AuthVerdict[] = ['no_flags', 'some_flags', 'likely_fake', 'cannot_tell'];
+  return { ...r, verdict: ok.includes(r?.verdict) ? r.verdict : 'cannot_tell', flags: Array.isArray(r?.flags) ? r.flags.slice(0, 8) : [], looksGood: Array.isArray(r?.looksGood) ? r.looksGood.slice(0, 8) : [], cannotJudge: Array.isArray(r?.cannotJudge) ? r.cannotJudge.slice(0, 6) : [] };
+}
+
 export type BinderSlot = {
   slot: number;
   name: string;

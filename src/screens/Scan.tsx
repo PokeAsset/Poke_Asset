@@ -214,7 +214,7 @@ export default function Scan() {
             </View>
           ) : null}
 
-          <AuthPanel />
+          <AuthPanel photo={photo.photo} hint={`${card.name} ${card.set.name} #${card.number}`} />
 
           <NearbySell value={r.unit} />
 

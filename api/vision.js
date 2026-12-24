@@ -8,6 +8,16 @@ const PROMPTS = {
     '"printedTotal": string|null, "rarity": string|null, "confidence": number 0-1, "notes": string}. ' +
     'The photo may be taken upright, sideways or upside down, or with the phone held either way: turn the card in your mind and read it. ' +
     'If it is not a Pokémon card or unreadable, return {"name": null, "confidence": 0, "notes": "why"}. Never invent a card.',
+  authenticity:
+    'You screen photos of Pokémon cards for signs of a counterfeit. You are NOT an authenticator: one phone photo cannot prove a card is real or fake, ' +
+    'so be conservative and never say a card is definitely real. Look at: font weight, spacing and spelling of the printed text; ' +
+    'holo pattern and foil (is the sheen the right pattern for that card type, or a flat rainbow glaze); color saturation and print sharpness (blurry, pixelated or washed-out printing); ' +
+    'borders and centering; the set symbol, collector number format and copyright line matching the set; energy symbols and attack icons; ' +
+    'and any typos or odd wording. If the BACK is visible, check the blue color and border. Glare, sleeves, angle and low resolution limit what you can judge, so list those in cannotJudge. ' +
+    'Return JSON: {"verdict": "no_flags" | "some_flags" | "likely_fake" | "cannot_tell", "confidence": number 0-1, ' +
+    '"flags": [string] (specific things that look wrong, in plain words), "looksGood": [string] (things that look normal), ' +
+    '"cannotJudge": [string], "summary": string (two plain sentences)}. ' +
+    'Use "likely_fake" only when you can point to clear problems. Use "cannot_tell" when the photo is too poor. Use "no_flags" only when you saw nothing wrong in a clear photo.',
   binder:
     'The photo shows one binder page (usually 3 by 3 pockets, sometimes fewer) of Pokémon cards, possibly in sleeves and at an angle. ' +
     'The photo may be turned sideways. List each card you can identify, in reading order (left to right, top to bottom). ' +
@@ -45,6 +55,7 @@ module.exports = async (req, res) => {
   const body = await readBody(req);
   const task = body.task;
   const images = Array.isArray(body.images) ? body.images.slice(0, 5) : [];
+  const hint = typeof body.hint === 'string' ? body.hint.replace(/[\r\n]+/g, ' ').slice(0, 200) : '';
   if (!PROMPTS[task]) return send(res, 400, { error: 'Unknown task.' });
   if (images.length === 0) return send(res, 400, { error: 'Add at least one photo.' });
   for (const im of images) {
@@ -53,7 +64,7 @@ module.exports = async (req, res) => {
     }
   }
   try {
-    const parts = [{ text: PROMPTS[task] }];
+    const parts = [{ text: PROMPTS[task] + (hint && task === 'authenticity' ? ` The seller says this card is: ${hint}. Check that what you see matches it.` : '') }];
     images.forEach((im) => parts.push({ inline_data: { mime_type: im.mime || 'image/jpeg', data: im.data } }));
     const text = await gemini({ parts, json: true });
     let parsed;
