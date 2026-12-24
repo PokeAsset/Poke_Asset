@@ -5,13 +5,23 @@ const { limited, send } = require('./_util');
 const { buildQuery, parseOverpass } = require('./_shopsLib');
 
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+async function timedFetch(url, opts = {}, ms = 14000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    return await fetch(url, { ...opts, signal: ctl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const UA = 'PokeAsset/1.0 (card shop finder; contact via the app feedback page)';
 
 async function overpass(query) {
   let last;
   for (const url of OVERPASS) {
     try {
-      const r = await fetch(url, {
+      const r = await timedFetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
         body: 'data=' + encodeURIComponent(query),
@@ -30,7 +40,7 @@ module.exports = async (req, res) => {
   const zip = String((req.query && req.query.zip) || '').trim();
   if (!/^\d{5}$/.test(zip)) return send(res, 400, { error: 'Enter a 5-digit US ZIP code.' });
   try {
-    const g = await fetch(`https://api.zippopotam.us/us/${zip}`, { headers: { 'User-Agent': UA } });
+    const g = await timedFetch(`https://api.zippopotam.us/us/${zip}`, { headers: { 'User-Agent': UA } }, 8000);
     if (g.status === 404) return send(res, 404, { error: 'That ZIP code was not found.' });
     if (!g.ok) return send(res, 502, { error: 'Could not look up that ZIP code right now.' });
     const gj = await g.json();
@@ -43,6 +53,6 @@ module.exports = async (req, res) => {
     res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
     return send(res, 200, { ok: true, zip, place: p['place name'] ? `${p['place name']}, ${p['state abbreviation'] || ''}`.trim() : zip, shops, source: 'OpenStreetMap', radiusMiles: 25 });
   } catch (e) {
-    return send(res, 502, { error: 'Could not look up shops right now. Try again in a minute.' });
+    return send(res, 502, { error: 'Could not look up shops right now. Try again in a minute.', detail: String((e && e.message) || e).slice(0, 200) });
   }
 };

@@ -34,7 +34,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok || !json) {
     throw new ServerError(
-      json?.error ??
+      (json?.error ? `${json.error}${json.detail ? ` (${json.detail})` : ''}` : null) ??
         (res.status === 404
           ? 'The server functions are not deployed yet (the /api folder is missing on Vercel).'
           : `Server error (${res.status}).`),
