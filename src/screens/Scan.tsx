@@ -8,8 +8,9 @@ import { identifyCard, identifySealed, searchSealed, CardGuess, SealedGuess, Sea
 import { Card, Condition } from '../types';
 import { useBox } from '../shoeboxStore';
 import { BoxItem, addItem, itemId, rate } from '../shoebox';
+import { variantList } from '../api';
 import { checkOffer } from '../offer';
-import { AskingBox, Gauge, NearbySell, SoldButton, TierPills } from '../PriceBits';
+import { AskingBox, AuthPanel, Gauge, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel } from '../PriceBits';
 import { cardSummaryText, shareText } from '../share';
 import { notify } from '../ui';
 import { CardRow } from './CardDetail';
@@ -76,6 +77,7 @@ export default function Scan() {
   const [, updateBox] = useBox();
   const [added, setAdded] = useState(false);
   const [binder, setBinder] = useState(false);
+  const [variant, setVariant] = useState<string | undefined>(undefined);
   const [binderAdded, setBinderAdded] = useState<string[]>([]);
 
   const identify = async () => {
@@ -86,6 +88,7 @@ export default function Scan() {
     setMatches(null);
     setAdded(false);
     setPickIdx(0);
+    setVariant(undefined);
     setOfferText('');
     setShowOthers(false);
     try {
@@ -127,11 +130,12 @@ export default function Scan() {
   };
 
   const card = matches && matches.length ? matches[Math.min(pickIdx, matches.length - 1)] : null;
-  const item: BoxItem | null = useMemo(() => (card ? { id: itemId(card, cond), card, qty: 1, condition: cond } : null), [card, cond]);
+  const printings = card ? variantList(card).filter((v) => v.market != null) : [];
+  const item: BoxItem | null = useMemo(() => (card ? { id: itemId(card, cond, variant), card, qty: 1, condition: cond, variant } : null), [card, cond, variant]);
   const r = useMemo(() => (item ? rate(item) : null), [item]);
   const offer = toNum(offerText);
   const result = r && r.unit != null && offer != null ? checkOffer(offer, r.unit) : null;
-  const kindColor = (k: string) => (k === 'verylow' ? colors.red : k === 'low' ? colors.amber : k === 'high' ? colors.gold : colors.green);
+  const kindColor = (k: string) => (k === 'verylow' || k === 'low' ? colors.red : k === 'fair' ? colors.amber : k === 'high' ? colors.gold : colors.green);
 
   return (
     <Screen>
@@ -142,7 +146,7 @@ export default function Scan() {
         <View style={{ flex: 1 }}><Btn label="Choose photo" icon="images-outline" onPress={photo.choose} /></View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <Chip label={binder ? 'Binder mode: ON' : 'Binder mode: off'} active={binder} onPress={() => { setBinder(!binder); autoDone.current = null; }} />
+        <Chip label={binder ? 'Auto-add: ON' : 'Auto-add: off'} active={binder} onPress={() => { setBinder(!binder); autoDone.current = null; }} />
         <Text style={{ color: colors.muted, flex: 1, fontSize: 13 }}>
           {binder ? `Each clear scan is added to your box automatically. ${binderAdded.length} added so far.` : 'Turn on to add every scan to your box without tapping.'}
         </Text>
@@ -156,6 +160,7 @@ export default function Scan() {
           </View>
         </View>
       ) : null}
+      <Btn icon="grid-outline" label="Scan a whole binder page (9 cards)" onPress={() => nav.navigate('BinderScan')} />
       {photo.error ? <Text style={{ color: colors.red }}>{photo.error}</Text> : null}
       {busy ? <Loading /> : null}
       {busy ? <Text style={{ color: colors.muted, textAlign: 'center' }}>Reading the card…</Text> : null}
@@ -180,6 +185,18 @@ export default function Scan() {
             ))}
           </View>
 
+          {printings.length > 1 ? (
+            <View style={{ gap: 6 }}>
+              <Text style={{ color: colors.muted, fontWeight: '700' }}>Printing (holo, 1st Edition, etc.)</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {printings.map((v) => (
+                  <Chip key={v.key} label={`${v.label} · ${formatMoney(v.market)}`} active={variant === v.key} onPress={() => setVariant(v.key)} />
+                ))}
+              </View>
+            </View>
+          ) : null}
+          <VintagePanel card={card} />
+
           <View>
             <Text style={{ color: colors.muted }}>Market value</Text>
             <Text style={{ color: colors.text, fontSize: 40, fontWeight: '800' }}>{r.unit == null ? 'No price yet' : formatMoney(r.unit)}</Text>
@@ -196,6 +213,8 @@ export default function Scan() {
               <Btn label="Estimate its grade" icon="speedometer-outline" onPress={() => nav.navigate('Tabs', { screen: 'GradeTab', params: { card } })} />
             </View>
           ) : null}
+
+          <AuthPanel />
 
           <NearbySell value={r.unit} />
 
@@ -214,6 +233,7 @@ export default function Scan() {
               {result ? <Text style={{ color: colors.text }}>{result.text}</Text> : null}
             </View>
           ) : null}
+          {r.unit != null ? <ListingPanel card={card} condition={cond} value={r.unit} printing={printings.find((v) => v.key === variant)?.label} offer={offer} /> : null}
 
           <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
             <SoldButton card={card} />
@@ -234,7 +254,7 @@ export default function Scan() {
             icon="add"
             label={added ? 'Added to your box' : 'Add to My Box'}
             onPress={() => {
-              updateBox((p) => addItem(p, card, cond));
+              updateBox((p) => addItem(p, card, cond, variant));
               setAdded(true);
             }}
           />
@@ -245,7 +265,7 @@ export default function Scan() {
               </Pressable>
               {showOthers
                 ? matches.slice(0, 8).map((c, i) => (
-                    <Pressable key={c.id} onPress={() => { setPickIdx(i); setShowOthers(false); setAdded(false); }}>
+                    <Pressable key={c.id} onPress={() => { setPickIdx(i); setVariant(undefined); setShowOthers(false); setAdded(false); }}>
                       <Text style={{ color: i === pickIdx ? colors.gold : colors.text, paddingVertical: 4 }}>{c.name} · {c.set.name} #{c.number}</Text>
                     </Pressable>
                   ))

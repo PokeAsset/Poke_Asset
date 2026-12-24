@@ -8,6 +8,7 @@ const ROUTES = {
   'feedback-export': './_feedback-export',
   cardprices: './_cardprices',
   'ebay-deletion': './_ebay-deletion',
+  shops: './_shops',
 };
 
 module.exports = async (req, res) => {

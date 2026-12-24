@@ -9,7 +9,7 @@ import { track } from '../analytics';
 import { Card, Condition } from '../types';
 import { CONDITIONS, BoxItem, addItem, itemId, printingHint, rate, sellQuery } from '../shoebox';
 import { SCAM_TIPS, checkOffer } from '../offer';
-import { AskingBox, Gauge, SoldButton, TierPills } from '../PriceBits';
+import { AskingBox, AuthPanel, Gauge, ListingPanel, SoldButton, TierPills, VintagePanel } from '../PriceBits';
 import { cardSummaryText, shareText } from '../share';
 import { notify } from '../ui';
 import { useBox } from '../shoeboxStore';
@@ -23,7 +23,7 @@ const toNum = (s: string): number | null => {
   return isNaN(n) || n < 0 ? null : n;
 };
 
-const kindColor = (k: string) => (k === 'verylow' ? colors.red : k === 'low' ? colors.amber : k === 'high' ? colors.gold : colors.text);
+const kindColor = (k: string) => (k === 'verylow' || k === 'low' ? colors.red : k === 'fair' ? colors.amber : k === 'high' ? colors.gold : colors.green);
 
 export default function Check() {
   const nav = useNavigation<any>();
@@ -155,6 +155,8 @@ export default function Check() {
             ) : null}
           </Panel>
 
+          <VintagePanel card={card} />
+
           <Panel style={{ gap: 10 }}>
             <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Someone made you an offer?</Text>
             <TextInput
@@ -179,6 +181,9 @@ export default function Check() {
               A guide, not a guarantee. Shops need to make a profit, so they usually pay less than market, and a private buyer can pay more or less. Always compare before you accept.
             </Text>
           </Panel>
+
+          {r.unit != null ? <ListingPanel card={card} condition={cond} value={r.unit} printing={printings.find((v) => v.key === variant)?.label} offer={offer} /> : null}
+          <AuthPanel />
 
           <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
             <SoldButton card={card} />

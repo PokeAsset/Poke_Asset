@@ -256,13 +256,45 @@ function toPhoto(asset: ImagePicker.ImagePickerAsset): PhotoData | null {
   return b64 ? { uri: asset.uri, base64: b64, mime } : null;
 }
 
+/**
+ * Phones store a portrait photo as sideways pixels plus a "rotate me" note. The vision service ignores the note,
+ * so on the web we redraw the photo upright (and a bit smaller) before sending it.
+ */
+async function uprightWeb(p: PhotoData): Promise<PhotoData> {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return p;
+  try {
+    const src = p.uri.startsWith('data:') || p.uri.startsWith('blob:') ? p.uri : `data:${p.mime};base64,${p.base64}`;
+    const image = await new Promise<HTMLImageElement>((ok, no) => {
+      const i = new (window as any).Image() as HTMLImageElement;
+      i.onload = () => ok(i);
+      i.onerror = () => no(new Error('load'));
+      i.src = src;
+    });
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const w = Math.max(1, Math.round(image.naturalWidth * scale));
+    const h = Math.max(1, Math.round(image.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return p;
+    ctx.drawImage(image, 0, 0, w, h);
+    const url = canvas.toDataURL('image/jpeg', 0.85);
+    const b64 = url.split(',')[1];
+    return b64 ? { uri: url, base64: b64, mime: 'image/jpeg' } : p;
+  } catch {
+    return p;
+  }
+}
+
 /** Photo from the camera or library. base64 is kept so the photo can be sent to the vision service. */
 export function usePhoto() {
   const [photo, setPhoto] = useState<PhotoData | null>(null);
   const [error, setError] = useState('');
-  const take = (r: ImagePicker.ImagePickerResult) => {
+  const take = async (r: ImagePicker.ImagePickerResult) => {
     if (r.canceled) return;
-    const p = toPhoto(r.assets[0]);
+    const raw = toPhoto(r.assets[0]);
+    const p = raw ? await uprightWeb(raw) : null;
     if (p) {
       setPhoto(p);
       setError('');
@@ -272,7 +304,7 @@ export function usePhoto() {
   };
   const choose = async () => {
     try {
-      take(await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.5, base64: true }));
+      await take(await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, base64: true }));
     } catch {
       setError('Could not open the photo library.');
     }
@@ -282,7 +314,7 @@ export function usePhoto() {
       if (Platform.OS === 'web') return choose();
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) return setError('Camera permission is off. Turn it on in Settings, or choose a photo.');
-      take(await ImagePicker.launchCameraAsync({ quality: 0.5, base64: true }));
+      await take(await ImagePicker.launchCameraAsync({ quality: 0.7, base64: true }));
     } catch {
       setError('Could not open the camera.');
     }

@@ -13,39 +13,46 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 /** What you keep from one sale on eBay after fees, before shipping. */
 export const ebayNet = (value: number) => Math.max(0, value - feesFor(EBAY, value, 0).total);
 
+/**
+ * Rules of thumb (shown to people as such):
+ *   Good price   : 90% of the estimated value or more (near market)
+ *   Fair price   : 70% to 90%
+ *   Lowball      : under 70%
+ */
+export const GOOD_AT = 0.9;
+export const FAIR_AT = 0.7;
+
 export function checkOffer(offer: number, value: number): OfferResult | null {
   if (!(value > 0) || !(offer >= 0) || !isFinite(offer) || !isFinite(value)) return null;
   const net = ebayNet(value);
-  // Very cheap cards are not worth listing alone: compare with 60% of the value instead.
-  const benchmark = value >= 3 ? net : value * 0.6;
   const ratio = offer / value;
   const pct = `${Math.round(ratio * 100)}%`;
-  if (offer >= value * 1.15) {
+  if (ratio >= 1.15) {
     return {
       kind: 'high', ratio, ebayNet: net,
       headline: 'Well above the estimate',
       text: `${money(offer)} is ${pct} of the estimated value. That would be great if it's real. Be careful: some scammers offer too much, then ask you to send back the extra. Wait until the payment has fully cleared before you hand over the card.`,
     };
   }
-  if (offer >= benchmark) {
+  if (ratio >= GOOD_AT) {
     return {
       kind: 'good', ratio, ebayNet: net,
-      headline: 'Fair or good',
-      text: `${money(offer)} is ${pct} of the estimated value. ${value >= 3 ? `Selling it yourself on eBay you would keep about ${money(net)} after fees (before shipping), so this offer is as good or better, with no fees, shipping or waiting.` : 'This card is cheap, so selling it alone costs more in fees and shipping than it is worth. This is a fine price.'}`,
+      headline: 'Good price',
+      text: `${money(offer)} is ${pct} of the estimated value, close to market. ${value >= 3 ? `Selling it yourself on eBay you would keep about ${money(net)} after fees (before shipping), so this is as good or better, with no fees, shipping or waiting.` : 'This card is cheap, so selling it alone costs more in fees and shipping than it is worth. This is a fine price.'}`,
     };
   }
-  if (offer >= benchmark * 0.8) {
+  if (ratio >= FAIR_AT) {
     return {
       kind: 'fair', ratio, ebayNet: net,
-      headline: 'Close to fair',
-      text: `${money(offer)} is ${pct} of the estimated value. A bit under what you would keep on eBay (about ${money(net)}), but fine if you want cash now. You could ask for a little more.`,
+      headline: 'Fair price',
+      text: `${money(offer)} is ${pct} of the estimated value. A little under market. Shops usually pay less than market because they have to resell the card, and selling on eBay would leave you about ${money(net)}. You could ask for a bit more.`,
     };
   }
-  if (offer >= value * 0.5) {
+  if (ratio >= 0.5) {
     return {
       kind: 'low', ratio, ebayNet: net,
-      headline: 'On the low side',
-      text: `${money(offer)} is ${pct} of the estimated value. Card shops often pay about half to most of market because they need to resell the card, so this can be normal for a shop. If it's a private buyer, or you're not in a hurry, compare eBay listings and ask at least one other buyer.`,
+      headline: 'Lowball',
+      text: `${money(offer)} is ${pct} of the estimated value. That is low. If it's a card shop, ask what percent of market they pay and get a second quote. If it's a private buyer, or you're not in a hurry, compare eBay listings and ask at least one other buyer.`,
     };
   }
   return {
@@ -58,9 +65,8 @@ export function checkOffer(offer: number, value: number): OfferResult | null {
 /** Price bands for one card, using the same rules of thumb as checkOffer. */
 export function priceTiers(value: number): { good: number; fair: number; lowball: number } | null {
   if (!(value > 0) || !isFinite(value)) return null;
-  const benchmark = value >= 3 ? ebayNet(value) : value * 0.6;
   const r = (n: number) => Math.round(n * 100) / 100;
-  return { good: r(benchmark), fair: r(benchmark * 0.8), lowball: r(value * 0.5) };
+  return { good: r(value * GOOD_AT), fair: r(value * FAIR_AT), lowball: r(value * FAIR_AT) };
 }
 
 /** General safe-selling reminders. Common sense, not legal advice. */

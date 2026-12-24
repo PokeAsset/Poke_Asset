@@ -3,7 +3,9 @@ import { Image, Linking, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { colors } from '../theme';
 import { Btn, Chip, Loading, PageHead, Panel, Screen, SearchBox, notify } from '../ui';
-import { priceSummaryText, shareText } from '../share';
+import { copyText, priceSummaryText, shareText } from '../share';
+import { buildReceiptHtml, counterOffer } from '../extras';
+import { TextInput } from 'react-native';
 import { cardTcgplayerUrl, formatMoney, variantList } from '../api';
 import { EBAY_DISCLOSURE, ebaySearchUrl } from '../server';
 import { track } from '../analytics';
@@ -58,6 +60,14 @@ export default function Shoebox() {
     if (out === 'copied') notify('Copied', 'Your price summary is copied. Paste it into a message.');
     else if (out === 'failed') notify('Could not share', 'Try again in your browser.');
   };
+
+  const saveReceipt = () => {
+    const html = buildReceiptHtml(rated.map((r) => ({ name: r.item.card.name, set: r.item.card.set.name, number: r.item.card.number, condition: r.item.condition, qty: r.item.qty, unit: r.unit })));
+    if (!openReport(html)) notify('Could not open the receipt', 'Try again in a browser on a computer or phone.');
+  };
+  const [boxOffer, setBoxOffer] = useState('');
+  const offerNum = Number(boxOffer.replace(/[^0-9.]/g, ''));
+  const boxCounter = boxOffer.trim() && isFinite(offerNum) ? counterOffer(sum.value, offerNum, 'my box of cards') : null;
 
   const V = sum.byVerdict;
 
@@ -164,6 +174,7 @@ export default function Shoebox() {
               Rules of thumb used above: a card is a grading check if it is Mint or Near Mint and worth ${GRADE_MIN}+ raw, worth selling alone from ${SELL_MIN}, a lot card from ${LOT_MIN}, and bulk below that. They are guesses, not facts.
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+              <Btn icon="document-text-outline" label="Proof-of-value receipt" onPress={saveReceipt} />
               <Btn icon="share-outline" label="Share my prices" onPress={shareBox} />
               <Btn icon="print-outline" label="Print a value report" onPress={saveReport} />
               <Btn icon="location-outline" label="Where to sell" onPress={() => nav.navigate('Tabs', { screen: 'Sell' })} />
@@ -182,6 +193,31 @@ export default function Shoebox() {
               )}
             </View>
             <Text style={{ color: colors.muted, fontSize: 13 }}>{EBAY_DISCLOSURE}</Text>
+          </Panel>
+
+          <Panel style={{ gap: 10 }}>
+            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Someone offered a price for the whole box?</Text>
+            <TextInput
+              value={boxOffer}
+              onChangeText={setBoxOffer}
+              keyboardType="decimal-pad"
+              placeholder="Their offer in dollars"
+              placeholderTextColor={colors.muted}
+              style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, color: colors.text, fontSize: 18 }}
+            />
+            {boxCounter ? (
+              <>
+                <Text style={{ color: colors.muted, fontWeight: '700' }}>{boxCounter.accept ? 'Reply to accept' : `Counter-offer reply (asks for ${formatMoney(boxCounter.suggested)})`}</Text>
+                <Text selectable style={{ color: colors.text }}>{boxCounter.text}</Text>
+                <Btn
+                  kind="gold"
+                  label="Copy reply"
+                  onPress={async () => notify((await copyText(boxCounter.text)) ? 'Copied' : 'Could not copy', 'Paste it into your message.')}
+                />
+              </>
+            ) : (
+              <Text style={{ color: colors.muted, fontSize: 13 }}>Type their offer and we write a polite reply that uses your box's estimated value.</Text>
+            )}
           </Panel>
         </>
       ) : (

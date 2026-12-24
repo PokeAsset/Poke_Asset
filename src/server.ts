@@ -202,6 +202,35 @@ export async function identifyCard(photo: PhotoData): Promise<CardGuess> {
   return (await post<{ result: CardGuess }>('/api/vision', { task: 'card', images: [img(photo)] })).result;
 }
 
+export type BinderSlot = {
+  slot: number;
+  name: string;
+  setName?: string | null;
+  number?: string | null;
+  printedTotal?: string | null;
+  confidence?: number;
+};
+export type BinderGuess = { cards: BinderSlot[]; emptySlots?: number; notes?: string };
+export async function identifyBinder(photo: PhotoData): Promise<BinderGuess> {
+  const r = (await post<{ result: BinderGuess }>('/api/vision', { task: 'binder', images: [img(photo)] })).result;
+  return { ...r, cards: Array.isArray(r?.cards) ? r.cards.filter((c) => c && typeof c.name === 'string' && c.name.trim()).slice(0, 12) : [] };
+}
+
+export type LocalShop = {
+  name: string;
+  address: string;
+  phone: string | null;
+  website: string | null;
+  lat: number;
+  lon: number;
+  miles: number;
+  cardLikely: boolean;
+};
+export type LocalShops = { zip: string; place: string; shops: LocalShop[]; source: string; radiusMiles: number };
+export async function fetchLocalShops(zip: string): Promise<LocalShops> {
+  return call<LocalShops>(`/api/shops?zip=${encodeURIComponent(zip)}`);
+}
+
 export type SealedGuess = {
   productName: string | null;
   setName?: string | null;

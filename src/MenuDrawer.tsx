@@ -22,6 +22,7 @@ export const MENU: { section: string; items: Item[] }[] = [
     items: [
       { label: 'What\'s in my box?', icon: 'archive-outline', go: ['Shoebox'] },
       { label: 'Scan a card', icon: 'scan-outline', go: tab('Scan') },
+      { label: 'Scan a binder page', icon: 'grid-outline', go: ['BinderScan'] },
       { label: 'Price check', icon: 'pricetag-outline', go: tab('Check') },
       { label: 'Where to sell', icon: 'location-outline', go: tab('Sell') },
       { label: 'Scam check a message', icon: 'shield-checkmark-outline', go: ['ScamCheck'] },

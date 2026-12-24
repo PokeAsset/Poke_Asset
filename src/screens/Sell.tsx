@@ -9,6 +9,7 @@ import { PLATFORMS } from '../seller';
 import { SCAM_TIPS } from '../offer';
 import { mapsLink, partnerShops, safeWebsite } from '../shops';
 import { NearbyShop, closeLabel, isZip, nearbyShops } from '../nearby';
+import { LocalShopsList } from '../PriceBits';
 
 const ZIP_KEY = 'pokeasset.zip';
 const open = (url: string) => Linking.openURL(url).catch(() => {});
@@ -87,7 +88,7 @@ export default function Sell() {
           <>
             {shops.length === 0 ? (
               <Text style={{ color: colors.text }}>
-                No PokéAsset partner shops are listed yet. You can still search for shops that buy cards near {zip}:
+                No PokéAsset partner shops are listed near you yet. Shops from the map are listed below:
               </Text>
             ) : (
               <View style={{ gap: 12 }}>
@@ -114,13 +115,12 @@ export default function Sell() {
                 </Text>
               </View>
             )}
-            <Btn
-              icon="map-outline"
-              label={`Search shops near ${zip}`}
-              onPress={() => open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`pokemon card shop that buys cards near ${zip}`)}`)}
-            />
           </>
         )}
+        <Text style={{ color: colors.muted, fontSize: 13 }}>
+          Typical card shop payouts: about 50 to 60 percent of market in cash today, or 70 to 80 percent in store credit. Every shop sets its own rates, so ask.
+        </Text>
+        <LocalShopsList zip={zip} />
         <Btn icon="storefront-outline" label="Shop owner? Ask to be listed" onPress={() => nav.navigate('Feedback', { from: 'Sell' })} />
       </Panel>
 

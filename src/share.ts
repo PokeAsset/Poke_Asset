@@ -31,6 +31,20 @@ export function cardSummaryText(name: string, set: string, number: string, condi
   ].join('\n');
 }
 
+/** Copies text so it can be pasted into a listing or a message. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    const nav: any = typeof navigator !== 'undefined' ? navigator : null;
+    if (nav?.clipboard?.writeText) {
+      await nav.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fall through
+  }
+  return false;
+}
+
 /** Opens the phone's share sheet when there is one, otherwise copies the text. */
 export async function shareText(title: string, text: string): Promise<'shared' | 'copied' | 'failed'> {
   try {

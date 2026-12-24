@@ -6,7 +6,14 @@ const PROMPTS = {
     'You identify Pokémon trading cards from a photo. Read the printed text on the card. ' +
     'Return JSON: {"name": string, "setName": string|null, "number": string|null (collector number before the slash), ' +
     '"printedTotal": string|null, "rarity": string|null, "confidence": number 0-1, "notes": string}. ' +
+    'The photo may be taken upright, sideways or upside down, or with the phone held either way: turn the card in your mind and read it. ' +
     'If it is not a Pokémon card or unreadable, return {"name": null, "confidence": 0, "notes": "why"}. Never invent a card.',
+  binder:
+    'The photo shows one binder page (usually 3 by 3 pockets, sometimes fewer) of Pokémon cards, possibly in sleeves and at an angle. ' +
+    'The photo may be turned sideways. List each card you can identify, in reading order (left to right, top to bottom). ' +
+    'Return JSON: {"cards": [{"slot": number (1 = top left), "name": string, "setName": string|null, "number": string|null (collector number before the slash), ' +
+    '"printedTotal": string|null, "confidence": number 0-1}], "emptySlots": number, "notes": string}. ' +
+    'Skip a pocket you cannot read instead of guessing, and never invent a card. Use a low confidence when only part of the text is visible. Return at most 12 cards.',
   sealed:
     'You identify sealed Pokémon TCG products from a photo of the packaging (booster box, Elite Trainer Box, bundle, tin, blister, collection box). ' +
     'Return JSON: {"productName": string, "setName": string|null, "productType": string|null, "language": string|null, ' +
