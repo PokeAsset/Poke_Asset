@@ -7,10 +7,15 @@ const PROMPTS = {
     'Return JSON: {"name": string, "setName": string|null, "number": string|null (collector number before the slash), ' +
     '"printedTotal": string|null, "rarity": string|null, "confidence": number 0-1, "notes": string}. ' +
     'The photo may be taken upright, sideways or upside down, or with the phone held either way: turn the card in your mind and read it. ' +
-    'If it is not a Pokémon card or unreadable, return {"name": null, "confidence": 0, "notes": "why"}. Never invent a card.',
+    'Also add "suspectFake": boolean and "fakeReasons": [string]. Set suspectFake true when the card is clearly a counterfeit or fan-made card: ' +
+    'the printed name does not match the artwork (a Charizard picture named Caterpie), the HP/type/attacks are impossible for that Pokémon, HP is above 380, or the text is misspelled or invented. ' +
+    'For a fake, STILL return the name exactly as printed and the other fields, and put the plain-words reasons in fakeReasons. ' +
+    'If it is not a Pokémon card or unreadable, return {"name": null, "confidence": 0, "notes": "why", "suspectFake": false}. Never invent a card.',
   authenticity:
     'You screen photos of Pokémon cards for signs of a counterfeit. You are NOT an authenticator: one phone photo cannot prove a card is real or fake, ' +
-    'so be conservative and never say a card is definitely real. Look at: font weight, spacing and spelling of the printed text; ' +
+    'so be conservative and never say a card is definitely real. But a clear content error (see the content checks) IS decisive: then use "likely_fake" and name it first in flags. ' +
+    'CONTENT CHECKS (these alone can prove a card is fake, so do them first): (1) the name printed on the card must match the Pokémon in the artwork (e.g. the name Caterpie on a picture of Charizard is a fake); (2) the HP, type symbol and attacks must make sense for that Pokémon (a Pokémon whose type symbol, evolution stage or HP is impossible for it, or HP above 380, is fake); (3) invented card names, made-up mechanics or rules, or a stage or BASIC label that does not fit; (4) misspellings or wrong words in the name, attacks or rules text (e.g. Pocket Monster in place of Pokémon); (5) a collector number or set total that cannot exist. ' +
+    'Look at: font weight, spacing and spelling of the printed text; ' +
     'holo pattern and foil (is the sheen the right pattern for that card type, or a flat rainbow glaze); color saturation and print sharpness (blurry, pixelated or washed-out printing); ' +
     'borders and centering; the set symbol, collector number format and copyright line matching the set; energy symbols and attack icons; ' +
     'and any typos or odd wording. If the BACK is visible, check the blue color and border. Glare, sleeves, angle and low resolution limit what you can judge, so list those in cannotJudge. ' +

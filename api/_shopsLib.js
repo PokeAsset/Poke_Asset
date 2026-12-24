@@ -70,4 +70,33 @@ function parseOverpass(json, lat, lon, limit = 15) {
   return out.slice(0, limit);
 }
 
-module.exports = { haversineMi, buildQuery, parseOverpass };
+/** Turns a Google Places (New) searchText answer into the same short shop list. */
+function parseGoogle(json, lat, lon, limit = 15) {
+  const places = Array.isArray(json && json.places) ? json.places : [];
+  const seen = new Set();
+  const out = [];
+  for (const p of places) {
+    const name = clean(p && p.displayName && p.displayName.text);
+    const la = p && p.location && p.location.latitude;
+    const lo = p && p.location && p.location.longitude;
+    if (!name || SKIP_NAME.test(name) || typeof la !== 'number' || typeof lo !== 'number') continue;
+    if (p.businessStatus && p.businessStatus !== 'OPERATIONAL') continue;
+    const key = `${name.toLowerCase()}|${la.toFixed(3)}|${lo.toFixed(3)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      name,
+      address: clean(p.formattedAddress).replace(/, USA$/, ''),
+      phone: clean(p.nationalPhoneNumber) || null,
+      website: safeUrl(p.websiteUri),
+      lat: la,
+      lon: lo,
+      miles: Math.round(haversineMi(lat, lon, la, lo) * 10) / 10,
+      cardLikely: CARD_NAME.test(name),
+    });
+  }
+  out.sort((a, b) => Number(b.cardLikely) - Number(a.cardLikely) || a.miles - b.miles);
+  return out.slice(0, limit);
+}
+
+module.exports = { haversineMi, buildQuery, parseOverpass, parseGoogle };

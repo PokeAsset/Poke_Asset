@@ -197,9 +197,13 @@ export type CardGuess = {
   rarity?: string | null;
   confidence?: number;
   notes?: string;
+  /** The reader saw something clearly counterfeit (e.g. the name does not match the artwork). */
+  suspectFake?: boolean;
+  fakeReasons?: string[];
 };
 export async function identifyCard(photo: PhotoData): Promise<CardGuess> {
-  return (await post<{ result: CardGuess }>('/api/vision', { task: 'card', images: [img(photo)] })).result;
+  const g = (await post<{ result: CardGuess }>('/api/vision', { task: 'card', images: [img(photo)] })).result;
+  return { ...g, suspectFake: g?.suspectFake === true, fakeReasons: Array.isArray(g?.fakeReasons) ? g.fakeReasons.filter((x) => typeof x === 'string').slice(0, 5) : [] };
 }
 
 export type AuthVerdict = 'no_flags' | 'some_flags' | 'likely_fake' | 'cannot_tell';

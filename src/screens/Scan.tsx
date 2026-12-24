@@ -112,7 +112,7 @@ export default function Scan() {
   const autoDone = React.useRef<string | null>(null);
   useEffect(() => {
     if (!binder || !matches || !matches.length || !photo.uri || autoDone.current === photo.uri) return;
-    if ((guess?.confidence ?? 0) < 0.8) return;
+    if ((guess?.confidence ?? 0) < 0.8 || guess?.suspectFake) return;
     autoDone.current = photo.uri;
     updateBox((p) => addItem(p, matches[0], 'Near Mint'));
     setBinderAdded((l) => [...l, `${matches[0].name} #${matches[0].number}`]);
@@ -165,10 +165,21 @@ export default function Scan() {
       {busy ? <Loading /> : null}
       {busy ? <Text style={{ color: colors.muted, textAlign: 'center' }}>Reading the card…</Text> : null}
       {error ? <Text style={{ color: colors.red, lineHeight: 22 }}>{error}</Text> : null}
-      {guess && !guess.name ? <Text style={{ color: colors.text }}>It could not read a Pokémon card in this photo. Try a clearer, straight-on photo of the whole card.</Text> : null}
-      {matches && matches.length === 0 ? <Text style={{ color: colors.muted }}>No catalog card matched. Try a clearer photo of the whole card.</Text> : null}
+      {guess?.suspectFake ? (
+        <Panel style={{ gap: 6, borderWidth: 1, borderColor: colors.red }}>
+          <Text style={{ color: colors.red, fontSize: 20, fontWeight: '800' }}>This looks like a fake card</Text>
+          {guess.name ? <Text style={{ color: colors.text }}>It is printed as "{guess.name}", but it does not look like a real card.</Text> : null}
+          {(guess.fakeReasons ?? []).map((x) => <Text key={x} style={{ color: colors.text }}>• {x}</Text>)}
+          <Text style={{ color: colors.muted, fontSize: 12 }}>A fake has no collector value, so no price is shown. This is a screening of one photo. If you paid for it, ask for a refund.</Text>
+        </Panel>
+      ) : null}
+      {guess && !guess.name && !guess.suspectFake ? <Text style={{ color: colors.text }}>It could not read a Pokémon card in this photo. Try a clearer, straight-on photo of the whole card. If you think it may be fake, run the check below.</Text> : null}
+      {matches && matches.length === 0 && !guess?.suspectFake ? <Text style={{ color: colors.muted }}>No catalog card matched. This can happen with a fake or fan-made card, so the check below runs automatically.</Text> : null}
+      {guess && !busy && photo.photo && (guess.suspectFake || (!card && (!guess.name || (matches && matches.length === 0)))) ? (
+        <AuthPanel photo={photo.photo} hint={guess.name ?? undefined} autoRun />
+      ) : null}
 
-      {card && r ? (
+      {card && r && !guess?.suspectFake ? (
         <Panel style={{ gap: 14 }}>
           <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
             <Image source={{ uri: card.images.small }} style={{ width: 70, height: 98, borderRadius: 6 }} />

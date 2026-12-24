@@ -150,7 +150,7 @@ export function LocalShopsList({ zip, value }: { zip: string; value?: number | n
       ))}
       <Btn icon="map-outline" label={`Search maps for shops that buy cards near ${zip}`} onPress={() => open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`pokemon card shop that buys cards near ${zip}`)}`)} />
       <Text style={{ color: colors.muted, fontSize: 12 }}>
-        Shop list from OpenStreetMap, which volunteers keep up to date, so it can be incomplete or out of date. Payouts are typical ranges, not any shop's offer: shops set their own rates, so ask before you go.
+        {state.data?.source === 'Google Maps' ? 'Shop list from Google Maps, so hours and details can change.' : 'Shop list from OpenStreetMap, which volunteers keep up to date, so it can be incomplete or out of date.'} Payouts are typical ranges, not any shop's offer: shops set their own rates, so ask before you go.
       </Text>
     </View>
   );
@@ -255,7 +255,7 @@ const AUTH_LOOK: Record<string, { title: string; color: string }> = {
  * "Is it real?": an AI screening of the scan photo plus a checklist the owner ticks off.
  * One phone photo cannot prove a card is real or fake, and the panel says so.
  */
-export function AuthPanel({ photo, hint }: { photo?: PhotoData | null; hint?: string }) {
+export function AuthPanel({ photo, hint, autoRun }: { photo?: PhotoData | null; hint?: string; autoRun?: boolean }) {
   const [openIt, setOpenIt] = useState(!!photo);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -279,6 +279,11 @@ export function AuthPanel({ photo, hint }: { photo?: PhotoData | null; hint?: st
       setBusy(false);
     }
   };
+  // Suspicious or unrecognised cards are checked straight away, without waiting for a tap.
+  useEffect(() => {
+    if (autoRun && photo) run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRun, photo?.uri]);
   const look = read ? AUTH_LOOK[read.verdict] : null;
   return (
     <View style={{ gap: 8, borderWidth: 1, borderColor: look?.color ?? colors.border, borderRadius: radius.md, padding: 14 }}>
