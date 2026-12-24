@@ -44,7 +44,7 @@ export function useCardSearch() {
 
 export default function Home() {
   const nav = useNavigation<any>();
-  const { recent, owned, sealed } = useStore();
+  const { recent, owned, sealed, triggered } = useStore();
   const totals = combinedTotals(owned, sealed);
   const more = useShowMore();
   const [box] = useBox();
@@ -105,6 +105,21 @@ export default function Home() {
         />
         <Text style={{ color: colors.muted, fontSize: 14 }}>No account needed. Your box stays on this device.</Text>
       </Panel>
+
+      {triggered.length ? (
+        <Panel border={colors.green} style={{ gap: 6 }}>
+          <Text style={{ color: colors.green, fontSize: 18, fontWeight: '800' }}>
+            {triggered.length === 1 ? '1 price alert hit' : `${triggered.length} price alerts hit`}
+          </Text>
+          {triggered.slice(0, 5).map((a) => (
+            <Pressable key={a.key} onPress={() => nav.navigate('CardDetail', { card: a.card })}>
+              <Text style={{ color: colors.text }}>
+                {a.card.name}: {a.direction === 'below' ? 'now at or under' : 'now at or over'} ${a.target.toFixed(2)}
+              </Text>
+            </Pressable>
+          ))}
+        </Panel>
+      ) : null}
 
       <ShopCard />
 

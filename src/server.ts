@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { Card, GradedInfo, SeriesPoint } from './types';
+import { shrinkPhoto } from './shrink';
 import type { PhotoData } from './ui';
 
 /**
@@ -201,8 +202,10 @@ export type CardGuess = {
   suspectFake?: boolean;
   fakeReasons?: string[];
 };
-export async function identifyCard(photo: PhotoData): Promise<CardGuess> {
-  const g = (await post<{ result: CardGuess }>('/api/vision', { task: 'card', images: [img(photo)] })).result;
+/** pass 1 reads the whole card; pass 2 re-reads only the small print (number, set, name) as a second opinion. */
+export async function identifyCard(photo: PhotoData, pass: 1 | 2 = 1): Promise<CardGuess> {
+  const small = await shrinkPhoto(photo, pass === 2 ? 1400 : 1000);
+  const g = (await post<{ result: CardGuess }>('/api/vision', { task: pass === 2 ? 'card2' : 'card', images: [img(small)] })).result;
   return { ...g, suspectFake: g?.suspectFake === true, fakeReasons: Array.isArray(g?.fakeReasons) ? g.fakeReasons.filter((x) => typeof x === 'string').slice(0, 5) : [] };
 }
 
@@ -210,7 +213,8 @@ export type AuthVerdict = 'no_flags' | 'some_flags' | 'likely_fake' | 'cannot_te
 export type AuthRead = { verdict: AuthVerdict; confidence?: number; flags?: string[]; looksGood?: string[]; cannotJudge?: string[]; summary?: string };
 /** AI screening of a card photo for counterfeit red flags. Not proof either way. */
 export async function checkAuthenticity(photo: PhotoData, hint?: string): Promise<AuthRead> {
-  const r = (await post<{ result: AuthRead }>('/api/vision', { task: 'authenticity', images: [img(photo)], hint })).result;
+  const small = await shrinkPhoto(photo, 1400, 0.85);
+  const r = (await post<{ result: AuthRead }>('/api/vision', { task: 'authenticity', images: [img(small)], hint })).result;
   const ok: AuthVerdict[] = ['no_flags', 'some_flags', 'likely_fake', 'cannot_tell'];
   return { ...r, verdict: ok.includes(r?.verdict) ? r.verdict : 'cannot_tell', flags: Array.isArray(r?.flags) ? r.flags.slice(0, 8) : [], looksGood: Array.isArray(r?.looksGood) ? r.looksGood.slice(0, 8) : [], cannotJudge: Array.isArray(r?.cannotJudge) ? r.cannotJudge.slice(0, 6) : [] };
 }
@@ -469,6 +473,12 @@ export function sendEvent(anon: string, name: string, screen?: string) {
   } catch {
     // analytics must never break the app
   }
+}
+
+/** "This is wrong" button: saves what the scanner said and the right answer. Text only: no photo is stored. */
+export async function sendScanCorrection(said: string, actual: string, how: string): Promise<void> {
+  const clean = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 200);
+  await sendFeedback('bug', `SCAN CORRECTION | scanner said: ${clean(said)} | actually: ${clean(actual)} | ${clean(how)}`, '', 'scan');
 }
 
 export async function sendFeedback(kind: string, message: string, contact: string, page?: string): Promise<void> {

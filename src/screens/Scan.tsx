@@ -10,7 +10,9 @@ import { useBox } from '../shoeboxStore';
 import { BoxItem, addItem, itemId, rate } from '../shoebox';
 import { variantList } from '../api';
 import { checkOffer } from '../offer';
-import { AskingBox, AuthPanel, Gauge, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel } from '../PriceBits';
+import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, Gauge, HistoryPanel, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
+import { mergeCandidates, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
+import { imageSignature, photoSignature } from '../shrink';
 import { cardSummaryText, shareText } from '../share';
 import { notify } from '../ui';
 import { CardRow } from './CardDetail';
@@ -79,10 +81,13 @@ export default function Scan() {
   const [binder, setBinder] = useState(false);
   const [variant, setVariant] = useState<string | undefined>(undefined);
   const [binderAdded, setBinderAdded] = useState<string[]>([]);
+  const [pick, setPick] = useState<Card[] | null>(null);
+  const [note, setNote] = useState('');
+  const [typeOpen, setTypeOpen] = useState(false);
+  const [typedName, setTypedName] = useState('');
+  const [typedNum, setTypedNum] = useState('');
 
-  const identify = async () => {
-    if (!photo.photo) return;
-    setBusy(true);
+  const resetResult = () => {
     setError('');
     setGuess(null);
     setMatches(null);
@@ -91,12 +96,78 @@ export default function Scan() {
     setVariant(undefined);
     setOfferText('');
     setShowOthers(false);
+    setPick(null);
+    setNote('');
+  };
+
+  /** Puts the candidates in order of how much their artwork looks like the photo. Only reorders when every picture could be compared. */
+  const rankByArt = async (cands: Card[]): Promise<Card[]> => {
     try {
-      const g = await identifyCard(photo.photo);
-      setGuess(g);
-      if (g.name) setMatches(await matchCards(g.name, g.number, g.setName));
+      if (!photo.photo || cands.length < 2) return cands;
+      const mine = await photoSignature(photo.photo);
+      if (!mine) return cands;
+      const sigs = await Promise.all(cands.map((c) => imageSignature(c.images.small)));
+      const order = orderByArtwork(sigs.map((s) => (s ? signatureDistance(mine, s) : null)));
+      return order ? order.map((i) => cands[i]) : cands;
+    } catch {
+      return cands;
+    }
+  };
+
+  const identify = async () => {
+    if (!photo.photo) return;
+    setBusy(true);
+    resetResult();
+    try {
+      const g1 = await identifyCard(photo.photo);
+      setGuess(g1);
+      let m1: Card[] = g1.name ? await matchCards(g1.name, g1.number, g1.setName) : [];
+      // Unsure? Read the small print a second time. Only trust the card if both reads agree.
+      const unsure = !!g1.name && !g1.suspectFake && ((g1.confidence ?? 0) < 0.85 || m1.length === 0);
+      if (unsure) {
+        setNote('Double-checking the small print…');
+        let g2: CardGuess | null = null;
+        try {
+          g2 = await identifyCard(photo.photo, 2);
+        } catch {
+          g2 = null;
+        }
+        if (g2?.name) {
+          if (readsAgree(g1, g2)) {
+            const merged: CardGuess = { ...g1, number: g1.number ?? g2.number, setName: g1.setName ?? g2.setName, printedTotal: g1.printedTotal ?? g2.printedTotal, confidence: Math.max(g1.confidence ?? 0, g2.confidence ?? 0) };
+            setGuess(merged);
+            m1 = await matchCards(merged.name as string, merged.number, merged.setName);
+          } else {
+            const m2 = await matchCards(g2.name, g2.number, g2.setName);
+            const cands = await rankByArt(mergeCandidates(m1.slice(0, 3), m2.slice(0, 3)).slice(0, 5));
+            if (cands.length) {
+              setMatches(cands);
+              setPick(cands.slice(0, 3));
+              return;
+            }
+          }
+        }
+      }
+      setMatches(m1);
     } catch (e: any) {
       setError(e?.message ?? 'Scan failed. Try again.');
+    } finally {
+      setNote('');
+      setBusy(false);
+    }
+  };
+
+  /** No photo needed: look the card up by what you type. Uses none of your daily scans. */
+  const lookUpTyped = async () => {
+    const n = typedName.trim();
+    if (n.length < 2) return setError('Type the card name, like Charizard.');
+    setBusy(true);
+    resetResult();
+    try {
+      setGuess({ name: n, number: typedNum.trim() || null, setName: null, confidence: 1 });
+      setMatches(await matchCards(n, typedNum.trim() || null, null));
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not look that up. Try again.');
     } finally {
       setBusy(false);
     }
@@ -111,7 +182,7 @@ export default function Scan() {
   // Binder mode: a confident match is added straight to the box (once per photo). Unsure matches wait for you.
   const autoDone = React.useRef<string | null>(null);
   useEffect(() => {
-    if (!binder || !matches || !matches.length || !photo.uri || autoDone.current === photo.uri) return;
+    if (!binder || !matches || !matches.length || pick || !photo.uri || autoDone.current === photo.uri) return;
     if ((guess?.confidence ?? 0) < 0.8 || guess?.suspectFake) return;
     autoDone.current = photo.uri;
     updateBox((p) => addItem(p, matches[0], 'Near Mint'));
@@ -127,9 +198,12 @@ export default function Scan() {
     setAdded(false);
     setOfferText('');
     setError('');
+    setPick(null);
+    setNote('');
   };
 
-  const card = matches && matches.length ? matches[Math.min(pickIdx, matches.length - 1)] : null;
+  const card = matches && matches.length && !pick ? matches[Math.min(pickIdx, matches.length - 1)] : null;
+  const hist = useRawHistory(card);
   const printings = card ? variantList(card).filter((v) => v.market != null) : [];
   const item: BoxItem | null = useMemo(() => (card ? { id: itemId(card, cond, variant), card, qty: 1, condition: cond, variant } : null), [card, cond, variant]);
   const r = useMemo(() => (item ? rate(item) : null), [item]);
@@ -163,7 +237,35 @@ export default function Scan() {
       <Btn icon="grid-outline" label="Scan a whole binder page (9 cards)" onPress={() => nav.navigate('BinderScan')} />
       {photo.error ? <Text style={{ color: colors.red }}>{photo.error}</Text> : null}
       {busy ? <Loading /> : null}
-      {busy ? <Text style={{ color: colors.muted, textAlign: 'center' }}>Reading the card…</Text> : null}
+      {busy ? <Text style={{ color: colors.muted, textAlign: 'center' }}>{note || 'Reading the card…'}</Text> : null}
+      <Pressable onPress={() => setTypeOpen(!typeOpen)}>
+        <Text style={{ color: colors.gold, fontWeight: '700' }}>{typeOpen ? 'Hide typing' : 'No photo? Type the card instead (uses no scans)'}</Text>
+      </Pressable>
+      {typeOpen ? (
+        <Panel style={{ gap: 8 }}>
+          <TextInput value={typedName} onChangeText={setTypedName} placeholder="Card name, like Charizard" placeholderTextColor={colors.muted} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10, color: colors.text, fontSize: 16 }} />
+          <TextInput value={typedNum} onChangeText={setTypedNum} placeholder="Number at the bottom, like 4/102 (optional)" placeholderTextColor={colors.muted} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10, color: colors.text, fontSize: 16 }} />
+          <Btn kind="gold" icon="search" label="Look it up" disabled={busy} onPress={lookUpTyped} />
+        </Panel>
+      ) : null}
+      {pick ? (
+        <Panel style={{ gap: 10, borderWidth: 1, borderColor: colors.amber }}>
+          <Text style={{ color: colors.amber, fontSize: 18, fontWeight: '800' }}>Not sure which card this is</Text>
+          <Text style={{ color: colors.muted }}>Two reads of the photo disagreed. Tap your card:</Text>
+          {pick.map((c) => (
+            <Pressable key={c.id} onPress={() => { setMatches([c, ...(matches ?? []).filter((x) => x.id !== c.id)]); setPickIdx(0); setPick(null); setVariant(undefined); setAdded(false); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Image source={{ uri: c.images.small }} style={{ width: 52, height: 73, borderRadius: 4 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{c.name}</Text>
+                <Text style={{ color: colors.muted }}>{c.set.name} · #{c.number}</Text>
+              </View>
+            </Pressable>
+          ))}
+          <Pressable onPress={() => { setPick(null); setMatches(null); setTypeOpen(true); }}>
+            <Text style={{ color: colors.gold, fontWeight: '700' }}>None of these: type it instead</Text>
+          </Pressable>
+        </Panel>
+      ) : null}
       {error ? <Text style={{ color: colors.red, lineHeight: 22 }}>{error}</Text> : null}
       {guess?.suspectFake ? (
         <Panel style={{ gap: 6, borderWidth: 1, borderColor: colors.red }}>
@@ -213,6 +315,8 @@ export default function Scan() {
             <Text style={{ color: colors.text, fontSize: 40, fontWeight: '800' }}>{r.unit == null ? 'No price yet' : formatMoney(r.unit)}</Text>
           </View>
           {r.unit != null ? <TierPills value={r.unit} /> : <AskingBox card={card} />}
+          {r.unit != null ? <ConfidenceBadge conf={priceConfidence(card, variant, hist.typical)} market={r.market} /> : null}
+          {r.unit != null && hist.typical ? <Text style={{ color: colors.muted, fontSize: 13 }}>Typical price over the last month: {formatMoney(hist.typical.value)} (Near Mint, from {hist.typical.n} readings).</Text> : null}
 
           {r.unit != null ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -224,6 +328,8 @@ export default function Scan() {
               <Btn label="Estimate its grade" icon="speedometer-outline" onPress={() => nav.navigate('Tabs', { screen: 'GradeTab', params: { card } })} />
             </View>
           ) : null}
+
+          {r.unit != null ? <HistoryPanel busy={hist.busy} points={hist.points} /> : null}
 
           <AuthPanel photo={photo.photo} hint={`${card.name} ${card.set.name} #${card.number}`} />
 
@@ -245,6 +351,8 @@ export default function Scan() {
             </View>
           ) : null}
           {r.unit != null ? <ListingPanel card={card} condition={cond} value={r.unit} printing={printings.find((v) => v.key === variant)?.label} offer={offer} /> : null}
+
+          {r.unit != null ? <AlertBox card={card} market={r.market} /> : null}
 
           <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
             <SoldButton card={card} />
@@ -283,6 +391,7 @@ export default function Scan() {
                 : null}
             </View>
           ) : null}
+          <WrongButton said={`${card.name} | ${card.set.name} | #${card.number}`} how={`read as ${guess?.name ?? 'typed'} ${guess?.number ?? ''}, confidence ${guess?.confidence ?? '?'}`} />
           <Text style={{ color: colors.muted, fontSize: 12 }}>
             Estimates from TCGplayer Near Mint market prices, lowered for condition by a rule of thumb. Not sold prices, and not an offer.
           </Text>

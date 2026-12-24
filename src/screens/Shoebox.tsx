@@ -17,6 +17,8 @@ import {
   addItem, changeItem, printingHint, rateAll, removeItem, sellQuery, setQty, summarize, toggleKeep,
 } from '../shoebox';
 import { useCardSearch } from './Home';
+import { useBoxHistory } from '../boxhistory';
+import { MarketChart } from '../charts';
 
 const verdictColor = (v: Verdict) =>
   v === 'grade' ? colors.gold : v === 'sell' ? colors.amber : v === 'keep' ? colors.text : colors.muted;
@@ -38,6 +40,7 @@ export default function Shoebox() {
 
   const rated = useMemo(() => rateAll(items), [items]);
   const sum = useMemo(() => summarize(rated), [rated]);
+  const boxHist = useBoxHistory(sum.value);
   const keepAfterFees = useMemo(() => rated.reduce((n, r) => n + (r.net == null ? 0 : r.net * r.item.qty), 0), [rated]);
   const shown = filter === 'all' ? rated : rated.filter((r) => r.verdict === filter);
   const inBox = (card: Card) => items.filter((x) => x.card.id === card.id).reduce((n, x) => n + x.qty, 0);
@@ -121,6 +124,7 @@ export default function Shoebox() {
         <>
           <Panel border={colors.gold} style={{ gap: 8 }}>
             <Text style={{ color: colors.gold, letterSpacing: 3, fontWeight: '700', fontSize: 13 }}>YOUR BOX IS WORTH ABOUT</Text>
+            {boxHist.length >= 2 ? <MarketChart series={[{ label: 'My box', points: boxHist }]} note="One reading is saved each day you open your box, on this device only." /> : <Text style={{ color: colors.muted, fontSize: 12 }}>Come back another day and your box's value line will appear here.</Text>}
             <View style={{ flexDirection: 'row', gap: 24, flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <View>
                 <Text style={{ color: colors.muted, fontSize: 13 }}>Total value</Text>

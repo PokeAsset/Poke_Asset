@@ -380,3 +380,144 @@ export function ListingPanel({ card, condition, value, printing, offer }: { card
     </View>
   );
 }
+
+/* ---------------- update 47: confidence, history, alerts, corrections ---------------- */
+
+import { fetchGraded, sendScanCorrection } from './server';
+import { PriceChart } from './charts';
+import { useStore } from './store';
+import { Confidence } from './scanlogic';
+import { typicalPrice } from './scanlogic';
+import { SeriesPoint } from './types';
+
+/** Raw price history for one card from the price service (one request, kept in memory). */
+const historyMemo = new Map<string, SeriesPoint[] | null>();
+export function useRawHistory(card: Card | null): { busy: boolean; points: SeriesPoint[] | null; typical: { value: number; n: number } | null } {
+  const [state, setState] = useState<{ busy: boolean; points: SeriesPoint[] | null }>({ busy: false, points: null });
+  useEffect(() => {
+    if (!card) return;
+    if (historyMemo.has(card.id)) {
+      setState({ busy: false, points: historyMemo.get(card.id) ?? null });
+      return;
+    }
+    let live = true;
+    setState({ busy: true, points: null });
+    fetchGraded(card)
+      .then((g) => {
+        const pts = g?.rawHistory && g.rawHistory.length ? g.rawHistory : null;
+        historyMemo.set(card.id, pts);
+        live && setState({ busy: false, points: pts });
+      })
+      .catch(() => live && setState({ busy: false, points: null }));
+    return () => {
+      live = false;
+    };
+  }, [card?.id]);
+  const typical = useMemo(() => typicalPrice(state.points), [state.points]);
+  return { ...state, typical };
+}
+
+const CONF_LOOK = {
+  high: { label: 'Price confidence: good', color: colors.green },
+  medium: { label: 'Price confidence: medium', color: colors.amber },
+  low: { label: 'Price confidence: low', color: colors.red },
+} as const;
+
+/** Says how far to trust the price: old, thin or jumping prices get an honest warning and a range. */
+export function ConfidenceBadge({ conf, market }: { conf: Confidence | null; market: number | null }) {
+  if (!conf || market == null) return null;
+  const look = CONF_LOOK[conf.level];
+  const showRange = conf.level !== 'high' && conf.low != null && conf.high != null;
+  return (
+    <View style={{ gap: 4 }}>
+      <Text style={{ color: look.color, fontWeight: '800' }}>{look.label}</Text>
+      {showRange ? <Text style={{ color: colors.text }}>Listings run from {formatMoney(conf.low)} to {formatMoney(conf.high)}, so treat {formatMoney(market)} as a middle guess.</Text> : null}
+      {conf.reasons.map((r) => (
+        <Text key={r} style={{ color: colors.muted, fontSize: 13 }}>• {r}</Text>
+      ))}
+    </View>
+  );
+}
+
+/** Price history line for the scanned card. */
+export function HistoryPanel({ busy, points }: { busy: boolean; points: SeriesPoint[] | null }) {
+  if (busy) return <Loading />;
+  if (!points || points.length < 2) return <Text style={{ color: colors.muted, fontSize: 13 }}>No price history for this card yet.</Text>;
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Sell now or wait?</Text>
+      <PriceChart series={[{ label: 'Price', points: points.map((p) => ({ date: p.date, price: p.price })) }]} />
+    </View>
+  );
+}
+
+/** "Tell me when this card hits $X". Checked each time the app is opened and prices refresh. It is not a push notification. */
+export function AlertBox({ card, market }: { card: Card; market: number | null }) {
+  const { addAlert, alerts } = useStore();
+  const [text, setText] = useState('');
+  const [done, setDone] = useState('');
+  if (market == null) return null;
+  const target = Number(text.replace(/[^0-9.]/g, ''));
+  const have = alerts.filter((a) => a.card.id === card.id).length;
+  const add = (dir: 'below' | 'above') => {
+    if (!isFinite(target) || target <= 0) return notify('Type a price first', 'Enter the price in dollars, like 25.');
+    addAlert(card, target, dir);
+    setDone(`Saved. You'll see it on the Home screen when ${card.name} ${dir === 'below' ? 'drops to' : 'reaches'} ${formatMoney(target)}.`);
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Price alert</Text>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        keyboardType="decimal-pad"
+        placeholder={`Price in dollars (now ${formatMoney(market)})`}
+        placeholderTextColor={colors.muted}
+        style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10, color: colors.text, fontSize: 18 }}
+      />
+      <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+        <Btn icon="trending-down" label="Tell me if it drops to this" onPress={() => add('below')} />
+        <Btn icon="trending-up" label="Tell me if it rises to this" onPress={() => add('above')} />
+      </View>
+      {done ? <Text style={{ color: colors.green }}>{done}</Text> : null}
+      {have && !done ? <Text style={{ color: colors.muted, fontSize: 13 }}>You already watch this card ({have}).</Text> : null}
+      <Text style={{ color: colors.muted, fontSize: 12 }}>Alerts are checked when you open the app and prices refresh. There are no push notifications yet.</Text>
+    </View>
+  );
+}
+
+/** "This is wrong": tells me what the scanner said and what the card really was. No photo is sent or stored. */
+export function WrongButton({ said, how }: { said: string; how: string }) {
+  const [openIt, setOpenIt] = useState(false);
+  const [actual, setActual] = useState('');
+  const [sent, setSent] = useState(false);
+  if (sent) return <Text style={{ color: colors.green }}>Thanks. This helps me make the scanner better.</Text>;
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable onPress={() => setOpenIt(!openIt)}>
+        <Text style={{ color: colors.gold, fontWeight: '700' }}>{openIt ? 'Never mind' : 'This is wrong'}</Text>
+      </Pressable>
+      {openIt ? (
+        <>
+          <TextInput
+            value={actual}
+            onChangeText={setActual}
+            placeholder="What card is it really? Name, set, number"
+            placeholderTextColor={colors.muted}
+            style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10, color: colors.text, fontSize: 16 }}
+          />
+          <Btn
+            kind="gold"
+            label="Send correction"
+            onPress={() => {
+              if (actual.trim().length < 3) return notify('Add the right card', 'Type the card name, and the number if you can see it.');
+              sendScanCorrection(said, actual, how).catch(() => {});
+              setSent(true);
+            }}
+          />
+          <Text style={{ color: colors.muted, fontSize: 12 }}>Only these words are sent. Your photo is not saved.</Text>
+        </>
+      ) : null}
+    </View>
+  );
+}

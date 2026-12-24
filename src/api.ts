@@ -281,7 +281,21 @@ export async function featuredCards(): Promise<Card[]> {
 }
 
 /** Finds catalog cards for a name read from a photo, best match first. */
+const matchMemo = new Map<string, { t: number; v: Card[] }>();
+/** Same lookup asked again within an hour is answered from memory (instant, no network). */
 export async function matchCards(name: string, number?: string | null, setName?: string | null): Promise<Card[]> {
+  const k = `${name}|${number ?? ''}|${setName ?? ''}`.toLowerCase();
+  const hit = matchMemo.get(k);
+  if (hit && Date.now() - hit.t < 3600_000) return hit.v;
+  const v = await matchCardsLive(name, number, setName);
+  if (v.length) {
+    if (matchMemo.size > 200) matchMemo.delete(matchMemo.keys().next().value as string);
+    matchMemo.set(k, { t: Date.now(), v });
+  }
+  return v;
+}
+
+async function matchCardsLive(name: string, number?: string | null, setName?: string | null): Promise<Card[]> {
   const n = name.replace(/"/g, '').trim();
   if (!n) return [];
   const num = (number ?? '').split('/')[0].replace(/^0+/, '').replace(/[^A-Za-z0-9]/g, '');
