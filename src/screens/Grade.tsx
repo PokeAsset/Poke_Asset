@@ -1,4 +1,5 @@
-import { NearbySell } from '../PriceBits';
+import { NearbySell, TierPills } from '../PriceBits';
+import { gradeValue } from '../gradeValue';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Text, TextInput, View } from 'react-native';
 import { colors, mono, radius } from '../theme';
@@ -152,6 +153,16 @@ export default function Grade({ route }: any) {
     }
   };
 
+  // As soon as there is a card and a grade, fetch its graded prices once and show the answer without another tap.
+  const autoFetched = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!read || !card || autoFetched.current === card.id) return;
+    autoFetched.current = card.id;
+    if (!extras[card.id]) lookup();
+    setShowResult(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [read, card?.id]);
+
   const closeupCount = closeups.filter((c) => !!c.photo).length;
   const mfKey = JSON.stringify([mf, mb]);
   const aiObs = useMemo(() => (read ? observationFromRead(read, closeupCount) : null), [read, closeupCount]);
@@ -171,6 +182,7 @@ export default function Grade({ route }: any) {
     psa8: toNum(prices.p8),
     psa7: toNum(prices.p7),
   };
+  const gv = est ? gradeValue(est.grade, gp, toNum(cost) ?? 0, toNum(fee) ?? 0) : null;
   const result = odds && showResult ? worthGrading({ prices: gp, odds, gradingCost: toNum(cost) ?? 0, sellFeePct: toNum(fee) ?? 0 }) : null;
 
   const verdictText = { worth: 'Worth grading', marginal: 'Marginal — small expected gain', not: 'Not worth grading' };
@@ -252,6 +264,139 @@ export default function Grade({ route }: any) {
               ))}
             </View>
           </Panel>
+
+          {gv ? (
+            <Panel style={{ gap: 12 }} border={gv.netGain != null ? (gv.netGain > 0 ? colors.green : colors.red) : colors.border}>
+              <Eyebrow>What this grade is worth</Eyebrow>
+              <Text style={{ color: colors.muted }}>Estimated grade</Text>
+              <Text style={{ color: gradeColor(est.grade), fontSize: 30, fontWeight: '800' }}>PSA {est.grade}</Text>
+              {gv.gradedPrice != null ? (
+                <>
+                  <View>
+                    <Text style={{ color: colors.muted }}>Market value at PSA {est.grade}{gv.atRaw ? ' (sells near the raw price)' : ''}</Text>
+                    <Text style={{ color: colors.text, fontSize: 38, fontWeight: '800' }}>{formatMoney(gv.gradedPrice)}</Text>
+                  </View>
+                  <TierPills value={gv.gradedPrice} />
+                  <View style={{ flexDirection: 'row', gap: 20, flexWrap: 'wrap' }}>
+                    <View>
+                      <Text style={{ color: colors.muted, fontSize: 13 }}>Raw (ungraded) value</Text>
+                      <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800' }}>{formatMoney(gv.raw)}</Text>
+                    </View>
+                    <View>
+                      <Text style={{ color: colors.muted, fontSize: 13 }}>Graded is worth more by</Text>
+                      <Text style={{ color: (gv.uplift ?? 0) > 0 ? colors.green : colors.red, fontSize: 22, fontWeight: '800' }}>
+                        {formatSigned(gv.uplift)}{gv.upliftPct != null ? ` (${gv.upliftPct >= 0 ? '+' : ''}${gv.upliftPct.toFixed(0)}%)` : ''}
+                      </Text>
+                    </View>
+                    <View>
+                      <Text style={{ color: colors.muted, fontSize: 13 }}>After fees and grading cost</Text>
+                      <Text style={{ color: (gv.netGain ?? 0) > 0 ? colors.green : colors.red, fontSize: 22, fontWeight: '800' }}>{formatSigned(gv.netGain)}</Text>
+                    </View>
+                  </View>
+                  <Text style={{ color: (gv.netGain ?? 0) > 0 ? colors.green : colors.red, fontWeight: '800', fontSize: 16 }}>
+                    {(gv.netGain ?? 0) > 0 ? `Yes, grading looks worth it if it really gets a PSA ${est.grade}.` : `No, at PSA ${est.grade} grading would not pay off after fees and the grading cost.`}
+                  </Text>
+                  {gp.raw != null ? (
+                    <View style={{ gap: 6 }}>
+                      <Text style={{ color: colors.muted, fontWeight: '700' }}>Raw price bands (what to accept if you sell it ungraded)</Text>
+                      <TierPills value={gp.raw} />
+                    </View>
+                  ) : null}
+                </>
+              ) : (
+                <Text style={{ color: colors.muted, lineHeight: 20 }}>
+                  {card ? `No sold price is known for PSA ${est.grade} on this card yet. Type one in below, or tap "Fetch graded prices".` : 'Pick the card below to see what this grade is worth.'}
+                </Text>
+              )}
+              {est.blockers10.length ? (
+                <View style={{ gap: 4 }}>
+                  <Text style={{ color: colors.amber, fontWeight: '800' }}>Why it can't be a PSA 10</Text>
+                  {est.blockers10.map((x) => (
+                    <Text key={x} style={{ color: colors.muted, lineHeight: 20 }}>• {x}</Text>
+                  ))}
+                </View>
+              ) : (
+                <Text style={{ color: colors.green }}>Nothing seen rules out a PSA 10, but photos hide flaws.</Text>
+              )}
+            </Panel>
+          ) : null}
+
+      <Panel style={{ gap: 12 }}>
+        <Eyebrow>Is it worth grading?</Eyebrow>
+        {card ? (
+          <Text style={{ color: colors.text, fontSize: 17 }}>
+            {card.name} · {card.set.name} #{card.number}
+          </Text>
+        ) : (
+          <Text style={{ color: colors.muted }}>Pick the card so we can use its prices.</Text>
+        )}
+        <SearchBox value={search.text} onChangeText={search.setText} placeholder={card ? 'Change card' : 'Search the card'} />
+        {search.results.slice(0, 4).map((c) => (
+          <Text
+            key={c.id}
+            style={{ color: colors.text, paddingVertical: 6 }}
+            onPress={() => {
+              setCard(c);
+              search.setText('');
+              setShowResult(false);
+            }}
+          >
+            {c.name} · {c.set.name} #{c.number}
+          </Text>
+        ))}
+        <Btn label={fetching ? 'Looking up…' : 'Fetch graded prices'} icon="cloud-download-outline" disabled={!card || fetching} onPress={lookup} />
+        {fetchMsg ? <Text style={{ color: colors.muted, lineHeight: 20 }}>{fetchMsg}</Text> : null}
+        <Field label="Raw price" value={prices.raw} onChange={(v) => setPrices({ ...prices, raw: v })} />
+        <Field label="PSA 10 price" value={prices.p10} onChange={(v) => setPrices({ ...prices, p10: v })} />
+        <Field label="PSA 9 price" value={prices.p9} onChange={(v) => setPrices({ ...prices, p9: v })} />
+        <Field label="PSA 8 price" value={prices.p8} onChange={(v) => setPrices({ ...prices, p8: v })} />
+        <Field label="PSA 7 price" value={prices.p7} onChange={(v) => setPrices({ ...prices, p7: v })} />
+        <Field label="Grading cost" value={cost} onChange={setCost} />
+        <Field label="Selling fee %" value={fee} onChange={setFee} />
+        <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+          Grading cost = PSA fee + shipping + insurance. PSA changes its fees by service level, so check psacard.com and edit it. A grade with no price is counted at the raw price.
+        </Text>
+        <Btn kind="gold" icon="calculator-outline" label="Is it worth grading?" onPress={() => setShowResult(true)} />
+      </Panel>
+
+    {result ? (
+      <Panel style={{ gap: 10 }} border={result.ok ? verdictColor(result.verdict) : colors.border}>
+        {!result.ok ? (
+          <Text style={{ color: colors.red, lineHeight: 22 }}>{result.reason}</Text>
+        ) : (
+          <>
+            <Text style={{ color: verdictColor(result.verdict), fontSize: 24, fontWeight: '800' }}>{verdictText[result.verdict]}</Text>
+            <Text style={{ color: colors.text, fontSize: 16, lineHeight: 24 }}>
+              Selling raw nets about {formatMoney(result.rawNet)}. Grading and selling is expected to net about{' '}
+              {formatMoney(result.gradedNet)}. Expected difference:{' '}
+              <Text style={{ fontFamily: mono, fontWeight: '700' }}>
+                {formatSigned(result.gain)}
+                {result.gainPct != null ? ` (${result.gainPct >= 0 ? '+' : ''}${result.gainPct.toFixed(0)}%)` : ''}
+              </Text>
+            </Text>
+            {result.rows.map((r) => (
+              <View key={r.label} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ color: colors.muted }}>
+                  {r.label} · {pct(r.odds)}
+                </Text>
+                <Text style={{ color: colors.text, fontFamily: mono }}>
+                  {formatMoney(r.price)}
+                  {r.assumed ? ' (raw)' : ''}
+                </Text>
+              </View>
+            ))}
+            {result.breakEven10 != null ? (
+              <Text style={{ color: colors.muted, lineHeight: 20 }}>
+                Grading breaks even if the chance of a PSA 10 is about {pct(result.breakEven10)} (the photo estimate says {pct(odds!.g10)}).
+              </Text>
+            ) : null}
+            <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+              Expected value uses the estimated odds above and recent sale prices. It is a guide, not a guarantee or financial advice.
+            </Text>
+          </>
+        )}
+      </Panel>
+    ) : null}
 
           <Panel style={{ gap: 12 }}>
             <NearbySell value={toNum(prices.raw)} />
@@ -336,84 +481,6 @@ export default function Grade({ route }: any) {
         </>
       ) : null}
 
-      {read && est ? (
-        <Panel style={{ gap: 12 }}>
-          <Eyebrow>Is it worth grading?</Eyebrow>
-          {card ? (
-            <Text style={{ color: colors.text, fontSize: 17 }}>
-              {card.name} · {card.set.name} #{card.number}
-            </Text>
-          ) : (
-            <Text style={{ color: colors.muted }}>Pick the card so we can use its prices.</Text>
-          )}
-          <SearchBox value={search.text} onChangeText={search.setText} placeholder={card ? 'Change card' : 'Search the card'} />
-          {search.results.slice(0, 4).map((c) => (
-            <Text
-              key={c.id}
-              style={{ color: colors.text, paddingVertical: 6 }}
-              onPress={() => {
-                setCard(c);
-                search.setText('');
-                setShowResult(false);
-              }}
-            >
-              {c.name} · {c.set.name} #{c.number}
-            </Text>
-          ))}
-          <Btn label={fetching ? 'Looking up…' : 'Fetch graded prices'} icon="cloud-download-outline" disabled={!card || fetching} onPress={lookup} />
-          {fetchMsg ? <Text style={{ color: colors.muted, lineHeight: 20 }}>{fetchMsg}</Text> : null}
-          <Field label="Raw price" value={prices.raw} onChange={(v) => setPrices({ ...prices, raw: v })} />
-          <Field label="PSA 10 price" value={prices.p10} onChange={(v) => setPrices({ ...prices, p10: v })} />
-          <Field label="PSA 9 price" value={prices.p9} onChange={(v) => setPrices({ ...prices, p9: v })} />
-          <Field label="PSA 8 price" value={prices.p8} onChange={(v) => setPrices({ ...prices, p8: v })} />
-          <Field label="PSA 7 price" value={prices.p7} onChange={(v) => setPrices({ ...prices, p7: v })} />
-          <Field label="Grading cost" value={cost} onChange={setCost} />
-          <Field label="Selling fee %" value={fee} onChange={setFee} />
-          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
-            Grading cost = PSA fee + shipping + insurance. PSA changes its fees by service level, so check psacard.com and edit it. A grade with no price is counted at the raw price.
-          </Text>
-          <Btn kind="gold" icon="calculator-outline" label="Is it worth grading?" onPress={() => setShowResult(true)} />
-        </Panel>
-      ) : null}
-
-      {result ? (
-        <Panel style={{ gap: 10 }} border={result.ok ? verdictColor(result.verdict) : colors.border}>
-          {!result.ok ? (
-            <Text style={{ color: colors.red, lineHeight: 22 }}>{result.reason}</Text>
-          ) : (
-            <>
-              <Text style={{ color: verdictColor(result.verdict), fontSize: 24, fontWeight: '800' }}>{verdictText[result.verdict]}</Text>
-              <Text style={{ color: colors.text, fontSize: 16, lineHeight: 24 }}>
-                Selling raw nets about {formatMoney(result.rawNet)}. Grading and selling is expected to net about{' '}
-                {formatMoney(result.gradedNet)}. Expected difference:{' '}
-                <Text style={{ fontFamily: mono, fontWeight: '700' }}>
-                  {formatSigned(result.gain)}
-                  {result.gainPct != null ? ` (${result.gainPct >= 0 ? '+' : ''}${result.gainPct.toFixed(0)}%)` : ''}
-                </Text>
-              </Text>
-              {result.rows.map((r) => (
-                <View key={r.label} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text style={{ color: colors.muted }}>
-                    {r.label} · {pct(r.odds)}
-                  </Text>
-                  <Text style={{ color: colors.text, fontFamily: mono }}>
-                    {formatMoney(r.price)}
-                    {r.assumed ? ' (raw)' : ''}
-                  </Text>
-                </View>
-              ))}
-              {result.breakEven10 != null ? (
-                <Text style={{ color: colors.muted, lineHeight: 20 }}>
-                  Grading breaks even if the chance of a PSA 10 is about {pct(result.breakEven10)} (the photo estimate says {pct(odds!.g10)}).
-                </Text>
-              ) : null}
-              <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
-                Expected value uses the estimated odds above and recent sale prices. It is a guide, not a guarantee or financial advice.
-              </Text>
-            </>
-          )}
-        </Panel>
-      ) : null}
     </Screen>
   );
 }

@@ -43,6 +43,8 @@ const PROMPTS = {
   grade:
     'You are a careful trading-card condition inspector. The photos are the front, then the back, then optional close-ups. ' +
     'Do NOT guess a grade. Only report what you can SEE, in the fixed categories below. Be conservative: if you cannot see something clearly, ' +
+    'WHITENING IS THE MOST COMMONLY MISSED FLAW: look hard along every edge and at every corner, front and back, especially on dark or colored borders where even a thin white line or a few white dots shows. ' +
+    'Never call an edge clean or a corner sharp unless you can clearly see there is NO white at all; if the photo is too small, blurry or glary to be sure, use unclear. ' +
     'do not call it perfect; put it in "unclear" or in cannotJudge. ' +
     'Corners: classify each of the 4 corners (use the worse of front and back) as sharp (perfect), touch (a very slight touch of white or wear), ' +
     'fray (visible fraying or whitening), round (visibly rounded), heavy (heavily worn or bent), or unclear (cannot see). The five counts must add up to 4. ' +

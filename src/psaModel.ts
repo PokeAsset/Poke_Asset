@@ -62,6 +62,8 @@ export type Estimate = {
   asSeen: number;
   /** what to improve to reach the next grade up */
   nextUp: string[];
+  /** every reason this card cannot be a PSA 10 (empty means nothing seen rules a 10 out) */
+  blockers10: string[];
   centering: { front: string | null; back: string | null; frontShare: number | null; backShare: number | null };
 };
 
@@ -229,6 +231,35 @@ function centeringDist(o: Observation): Dist {
   return [...out.entries()];
 }
 
+/**
+ * The PSA 10 gate. A 10 needs everything perfect at once, so each of these on its own rules it out.
+ * Whitening is the clearest: white showing along a dark border or at a corner means it cannot be a 10.
+ */
+export function blockers10(o: Observation, fs: number | null, bs: number | null): string[] {
+  const out: string[] = [];
+  const s = o.surface;
+  if (fs != null && fs > 60) out.push(`Front centering is ${ratioText(fs)}. A 10 needs about 55/45, and 60/40 at best.`);
+  else if (fs != null && fs > 55) out.push(`Front centering is ${ratioText(fs)}. That is borderline for a 10 and PSA may give a 9.`);
+  if (bs != null && bs > 75) out.push(`Back centering is ${ratioText(bs)}. A 10 needs 75/25 or better.`);
+  const c = o.corners;
+  if (c.fray + c.round + c.heavy) out.push(`${c.fray + c.round + c.heavy} corner(s) show whitening, fraying or rounding. Any whitening on a corner rules out a PSA 10.`);
+  if (c.touch) out.push(`${c.touch} corner(s) show a slight touch of white. A 10 needs all four perfectly sharp.`);
+  if (c.unclear) out.push(`${c.unclear} corner(s) could not be seen clearly, so a perfect corner cannot be confirmed.`);
+  const e = o.edges;
+  if (e.whitening) out.push(`${e.whitening} edge(s) show whitening. Whitening on an edge rules out a PSA 10 (it caps this card at PSA 8 or lower).`);
+  if (e.chip + e.rough) out.push(`${e.chip + e.rough} edge(s) are chipped or rough.`);
+  if (e.speck) out.push(`${e.speck} edge(s) have a tiny white speck. That is enough to miss a 10.`);
+  if (e.unclear) out.push(`${e.unclear} edge(s) could not be seen clearly, so clean edges cannot be confirmed.`);
+  if (s.backWhitening !== 'none') out.push('There is whitening on the back. That rules out a PSA 10.');
+  if (s.scratches !== 'none') out.push(`Scratches on the surface (${s.scratches}).`);
+  if (s.printLines !== 'none') out.push(`A ${s.printLines} print line.`);
+  if (s.dents !== 'none') out.push(`A ${s.dents} dent or indent.`);
+  if (s.creases !== 'none') out.push(`A ${s.creases} crease.`);
+  if (s.stains !== 'none') out.push(`A ${s.stains} stain.`);
+  if (s.gloss !== 'full') out.push('The card has lost some of its original gloss.');
+  return out;
+}
+
 /* ---------------- main ---------------- */
 
 const NEED_FRONT: Record<number, string> = { 10: '55/45', 9: '65/35 (60/40 is safer)', 8: '70/30', 7: '75/25', 6: '80/20', 5: '85/15', 4: '85/15', 3: '90/10' };
@@ -317,6 +348,7 @@ export function estimate(o: Observation): Estimate {
     parts,
     asSeen,
     nextUp,
+    blockers10: blockers10(o, fs, bs),
     centering: { front: ratioText(fs), back: ratioText(bs), frontShare: fs, backShare: bs },
   };
 }

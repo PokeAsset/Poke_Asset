@@ -113,7 +113,7 @@ export default function Home() {
             <Text style={{ color: colors.muted, fontSize: 14 }}>No account needed. Your box stays on this device.</Text>
         </View>
         <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', paddingVertical: 14 }}>
-          <HeroVisual />
+          <HeroVisual cards={featured} />
         </View>
       </Panel>
 

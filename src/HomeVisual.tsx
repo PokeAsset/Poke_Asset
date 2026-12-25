@@ -1,8 +1,11 @@
 // Home page visuals: scroll-reveal, gold hover glow, and the hero "binder sleeve" storytelling picture.
 // The cards in the picture are generic drawings (no real card art), and every number in it is a labeled example.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { colors, radius } from './theme';
+import { Card } from './types';
+import { formatMoney, marketPrice } from './api';
+import { rate } from './shoebox';
 
 const web = Platform.OS === 'web';
 const reduced = () => {
@@ -130,14 +133,49 @@ const RANKED = [
 ];
 
 /** Hero picture: vintage-style cards in a binder sleeve, an animated gold scan line, floating callout pills, and a Top Hits preview. */
-export function HeroVisual() {
+const hasHolo = (c: Card) => Object.keys(c.tcgplayer?.prices ?? {}).some((k) => /holo/i.test(k));
+const hasFirst = (c: Card) => Object.keys(c.tcgplayer?.prices ?? {}).some((k) => /1stEdition/i.test(k));
+
+/** Callout text for a real catalog card, from its real catalog price (shown as an example scan). */
+function realSample(c: Card): Sample & { real: true } {
+  const r = rate({ id: c.id, card: c, qty: 1, condition: 'Lightly Played' });
+  return {
+    real: true,
+    tint: '#1a1608',
+    accent: colors.gold,
+    holo: hasFirst(c) ? '1st Edition Stamp' : hasHolo(c) ? 'Holo Detected' : 'Non-Holo',
+    condition: 'Lightly Played',
+    payout: r.net != null ? `Net Payout: $${Math.round(r.net)} after fees` : 'No price yet',
+  };
+}
+
+/** Real card picture from the catalog, in a sleeve pocket. */
+function RealCard({ card, active, onPress, w }: { card: Card; active: boolean; onPress: () => void; w: number }) {
+  return (
+    <GlowPressable onPress={onPress} style={{ width: w, height: w * 1.4, borderRadius: 8, borderWidth: active ? 2 : 1, borderColor: active ? colors.gold : colors.border, backgroundColor: colors.tintSlot, overflow: 'hidden' }}>
+      <Image source={{ uri: card.images.small }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+    </GlowPressable>
+  );
+}
+
+export function HeroVisual({ cards }: { cards?: Card[] }) {
+  const real = (cards ?? []).filter((c) => c.images?.small).slice(0, 6);
+  const useReal = real.length >= 3;
   const [sel, setSel] = useState(0);
   const scan = useLoop(2200);
   const float1 = useLoop(2600);
   const float2 = useLoop(3000, 400);
   const float3 = useLoop(3400, 800);
   const [h, setH] = useState(250);
-  const s = SAMPLES[sel];
+  const s: Sample = useReal ? realSample(real[Math.min(sel, real.length - 1)]) : SAMPLES[sel];
+  const ranked = useReal
+    ? real
+        .map((c) => ({ c, v: marketPrice(c) }))
+        .filter((x) => x.v != null)
+        .sort((a, b) => (b.v as number) - (a.v as number))
+        .slice(0, 3)
+        .map((x, i) => [String(i + 1), x.c.name, formatMoney(x.v)])
+    : RANKED;
   const bob = (v: Animated.Value, amt: number) => ({ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, amt] }) }] });
   const pill = (text: string, color: string) => (
     <View style={{ borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'rgba(12,10,4,0.92)', borderWidth: 1, borderColor: color }}>
@@ -152,9 +190,9 @@ export function HeroVisual() {
       >
         <Text style={{ color: colors.amber, fontSize: 11, letterSpacing: 2, fontWeight: '700', marginBottom: 8 }}>TAP A CARD TO SCAN IT</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', paddingTop: 12, paddingBottom: 22 }}>
-          {SAMPLES.map((c, i) => (
-            <MiniCard key={i} s={c} active={i === sel} onPress={() => setSel(i)} w={92} />
-          ))}
+          {useReal
+            ? real.map((c, i) => <RealCard key={c.id} card={c} active={i === sel} onPress={() => setSel(i)} w={92} />)
+            : SAMPLES.map((c, i) => <MiniCard key={i} s={c} active={i === sel} onPress={() => setSel(i)} w={92} />)}
         </View>
         {/* gold scan line sweeping over the sleeve */}
         <Animated.View
@@ -179,7 +217,7 @@ export function HeroVisual() {
 
       <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, padding: 12, gap: 8, marginTop: 8 }}>
         <Text style={{ color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: '800' }}>TOP HITS RANKED</Text>
-        {RANKED.map(([n, name, val]) => (
+        {ranked.map(([n, name, val]) => (
           <View key={n} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: colors.tintGold, borderWidth: 1, borderColor: colors.tintGoldBorder, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: colors.amber, fontWeight: '800', fontSize: 12 }}>{n}</Text>
@@ -188,7 +226,7 @@ export function HeroVisual() {
             <Text style={{ color: colors.green, fontWeight: '800' }}>{val}</Text>
           </View>
         ))}
-        <Text style={{ color: colors.muted, fontSize: 11 }}>Example only. Your real cards and prices appear after you add them.</Text>
+        <Text style={{ color: colors.muted, fontSize: 11 }}>{useReal ? 'Example scan using catalog prices (Lightly Played, after eBay fees). Your own cards appear after you add them.' : 'Example only. Your real cards and prices appear after you add them.'}</Text>
       </View>
     </View>
   );
