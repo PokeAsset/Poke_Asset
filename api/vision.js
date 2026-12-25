@@ -17,6 +17,7 @@ const PROMPTS = {
     '"firstEdition": true only if you can see the 1st Edition stamp (left of the art window, above the attacks); false if that spot is clearly empty; null if not visible.',
     '"shadowless": true only for early Base Set style cards showing no drop shadow on the right edge of the art window AND a thin-font "Wizards of the Coast" layout; otherwise null. Never guess this.',
     '"language": the language printed on the card, in English (English, Japanese, Korean, Chinese, French, German, Spanish, Italian, Portuguese).',
+    '"printedName": the card name exactly as printed, in its own language and script (for example リザードン), or null if it is already English or unreadable.',
     '"confidence": 0 to 1, how sure you are of name and number together. Use under 0.6 if either was partly hidden, blurry or covered by glare.',
     '"notes": one short sentence: what limited you (glare, sleeve, angle) or the printed non-English name.',
     '"suspectFake": true only when the card is clearly counterfeit or fan-made: the name does not match the artwork (a Charizard picture named Caterpie), HP, type or attacks are impossible for that Pokémon, HP is above 380, or the text is misspelled or invented. "fakeReasons": plain-words list of those reasons, else []. For a fake, still return the printed name and the other fields.',

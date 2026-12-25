@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { colors, radius } from './theme';
 import { Btn, Loading, notify } from './ui';
 import { AskingRange, ebaySoldUrl, fetchAskingRange } from './fallback';
 import { sellQuery } from './shoebox';
 import { Card } from './types';
-import { AuthRead, LocalShop, LocalShops, checkAuthenticity, fetchLocalShops } from './server';
+import { AuthRead, CardGuess, ForeignCard, LocalShop, LocalShops, checkAuthenticity, fetchLocalShops, lookupForeignCard, fetchTrends, Trends } from './server';
 import { PhotoData } from './ui';
 import { copyText } from './share';
 import { AUTH_CHECKS, CASH_RANGE, CREDIT_RANGE, VINTAGE_ROWS, VINTAGE_WARNING, canBeShadowless, counterOffer, ebayTitle, isVintage, listingDescription, payoutRange } from './extras';
@@ -518,6 +518,76 @@ export function WrongButton({ said, how }: { said: string; how: string }) {
           <Text style={{ color: colors.muted, fontSize: 12 }}>Only these words are sent. Your photo is not saved.</Text>
         </>
       ) : null}
+    </View>
+  );
+}
+
+/** What a non-English card is, from the TCGdex catalog (name, set, picture). No price: other-language prices are a different market. */
+export function ForeignMatch({ guess }: { guess: CardGuess }) {
+  const [state, setState] = useState<{ busy: boolean; cards: ForeignCard[]; err: string }>({ busy: true, cards: [], err: '' });
+  const key = `${guess.language}|${guess.printedName ?? guess.name}|${guess.number}|${guess.printedTotal}`;
+  useEffect(() => {
+    let live = true;
+    setState({ busy: true, cards: [], err: '' });
+    lookupForeignCard(guess)
+      .then((cards) => live && setState({ busy: false, cards, err: '' }))
+      .catch((e) => live && setState({ busy: false, cards: [], err: e?.message ?? 'Lookup failed.' }));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  const top = state.cards[0];
+  return (
+    <View style={{ gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12 }}>
+      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{guess.language} card catalog match</Text>
+      {state.busy ? <Loading /> : null}
+      {top ? (
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          {top.image ? <Image source={{ uri: top.image }} style={{ width: 70, height: 98, borderRadius: 5 }} resizeMode="contain" /> : null}
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{top.name}</Text>
+            <Text style={{ color: colors.muted }}>{top.setName}{top.localId ? ` · #${top.localId}` : ''}{top.setTotal ? `/${top.setTotal}` : ''}</Text>
+            {top.rarity ? <Text style={{ color: colors.muted }}>{top.rarity}</Text> : null}
+          </View>
+        </View>
+      ) : null}
+      {!state.busy && !top ? <Text style={{ color: colors.muted }}>{state.err || 'Could not find this card in the free card catalog.'}</Text> : null}
+      {state.cards.length > 1 ? <Text style={{ color: colors.muted, fontSize: 13 }}>Other possible matches: {state.cards.slice(1).map((c) => `${c.name} (${c.setName})`).join(', ')}</Text> : null}
+      <Btn icon="receipt-outline" label={`See ${guess.language} sold listings on eBay`} onPress={() => Linking.openURL(ebaySoldUrl(`${top?.name ?? guess.name ?? ''} ${guess.language} ${guess.number ?? ''}`)).catch(() => {})} />
+      <Text style={{ color: colors.muted, fontSize: 12 }}>The catalog tells you what the card is. It does not give a trustworthy price for this language, so check the sold listings.</Text>
+    </View>
+  );
+}
+
+/** 1 / 7 / 30 day trend (Cardmarket, euros) from the overnight sync. Shows nothing when there is no data. */
+export function TrendsPanel({ name, number, setName }: { name: string; number: string; setName: string }) {
+  const [t, setT] = useState<Trends | null>(null);
+  useEffect(() => {
+    let live = true;
+    setT(null);
+    fetchTrends(name, number, setName).then((r) => live && setT(r));
+    return () => {
+      live = false;
+    };
+  }, [name, number, setName]);
+  if (!t || !t.available || (t.day1 == null && t.day7 == null && t.day30 == null)) return null;
+  const chip = (label: string, v?: number | null) => (
+    <View style={{ flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 8, alignItems: 'center' }}>
+      <Text style={{ color: colors.muted, fontSize: 12 }}>{label}</Text>
+      <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{v == null ? 'n/a' : `€${v.toFixed(2)}`}</Text>
+    </View>
+  );
+  const ch = t.changePct;
+  return (
+    <View style={{ gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12 }}>
+      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Price trend</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {chip('1 day', t.day1)}
+        {chip('7 day', t.day7)}
+        {chip('30 day', t.day30)}
+      </View>
+      {ch != null ? <Text style={{ color: ch >= 0 ? colors.green : colors.amber, fontWeight: '700' }}>{ch >= 0 ? 'Up' : 'Down'} {Math.abs(ch)}% vs the 30-day average</Text> : null}
+      <Text style={{ color: colors.muted, fontSize: 12 }}>From {t.source ?? 'Cardmarket'}. These are European prices in euros, a rough guide only. Your US price is the one shown above.</Text>
     </View>
   );
 }

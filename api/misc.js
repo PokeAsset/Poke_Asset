@@ -12,6 +12,8 @@ const ROUTES = {
   'ebay-deletion': () => require('./_ebay-deletion'),
   shops: () => require('./_shops'),
   loginalert: () => require('./_loginalert'),
+  tcgdex: () => require('./_tcgdex'),
+  trends: () => require('./_trends'),
 };
 
 module.exports = async (req, res) => {

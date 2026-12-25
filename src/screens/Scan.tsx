@@ -12,7 +12,7 @@ import { variantList } from '../api';
 import { checkOffer } from '../offer';
 import { ebaySoldUrl } from '../fallback';
 import { Linking } from 'react-native';
-import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, Gauge, HistoryPanel, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
+import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, ForeignMatch, TrendsPanel, Gauge, HistoryPanel, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
 import { isEnglishCard, mergeCandidates, variantFromGuess, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
 import { imageSignature, photoSignature } from '../shrink';
 import { readCardLocally } from '../ocr';
@@ -274,6 +274,8 @@ export default function Scan() {
         </Panel>
       ) : null}
       {localRead && card ? <Text style={{ color: colors.green, fontSize: 13 }}>Read on your device. No AI scan was used.</Text> : null}
+      {card && !busy && isEnglishCard(guess?.language) ? <TrendsPanel name={card.name} number={card.number} setName={card.set.name} /> : null}
+      {guess?.name && !busy && !isEnglishCard(guess.language) && !localRead ? <ForeignMatch guess={guess} /> : null}
       {pick ? (
         <Panel style={{ gap: 10, borderWidth: 1, borderColor: colors.amber }}>
           <Text style={{ color: colors.amber, fontSize: 18, fontWeight: '800' }}>Not sure which card this is</Text>

@@ -91,10 +91,6 @@ export default function Home() {
     <Screen>
       <Panel style={{ padding: 22, gap: 20, borderRadius: radius.lg, flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'stretch' }}>
         <View style={{ flex: wide ? 1 : undefined, gap: 16 }}>
-            <View style={h.badge}>
-              <Ionicons name="archive-outline" size={16} color={colors.amber} />
-              <Text style={h.badgeText}>SHOEBOX MODE • INSTANT VALUE CHECKER</Text>
-            </View>
             <Text style={h.hero}>Found old Pokémon cards? Check them before you sell.</Text>
             <Body>
               Found a binder in the attic? Find out what the cards are worth, then see if an offer is fair, before a reseller or a card shop lowballs you.
@@ -148,7 +144,7 @@ export default function Home() {
         <Panel style={{ gap: 12 }}>
           <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>How it works</Text>
           {[
-            ['search-outline', '1. Add the cards', 'Search by name or the number printed on each card.'],
+            ['search-outline', '1. Add the cards', 'Scan a card with your camera, or search by name or the number printed on it.'],
             ['cash-outline', '2. See what each is worth', 'Prices come from TCGplayer, lowered for condition, with eBay fees taken out.'],
             ['list-outline', '3. Get a plan', 'Each card gets a suggestion: sell, check for grading, sell in a lot, or bulk.'],
           ].map(([ic, t, d], i) => (

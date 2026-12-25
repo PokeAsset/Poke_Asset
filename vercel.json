@@ -20,6 +20,8 @@
     { "source": "/api/ebay-deletion", "destination": "/api/misc" },
     { "source": "/api/shops", "destination": "/api/misc" },
     { "source": "/api/loginalert", "destination": "/api/misc" },
+    { "source": "/api/tcgdex", "destination": "/api/misc" },
+    { "source": "/api/trends", "destination": "/api/misc" },
     { "source": "/api/refresh-cards", "destination": "/api/refresh?part=cards" },
     {
       "source": "/((?!api/).*)",

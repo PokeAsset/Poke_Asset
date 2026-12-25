@@ -188,7 +188,7 @@ export function HeroVisual({ cards }: { cards?: Card[] }) {
         onLayout={(e) => setH(e.nativeEvent.layout.height)}
         style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: colors.tintGoldBorder, backgroundColor: colors.tintGold, padding: 14, overflow: 'visible' }}
       >
-        <Text style={{ color: colors.amber, fontSize: 11, letterSpacing: 2, fontWeight: '700', marginBottom: 8 }}>TAP A CARD TO SCAN IT</Text>
+        <Text style={{ color: colors.amber, fontSize: 11, letterSpacing: 2, fontWeight: '700', marginBottom: 8 }}>EXAMPLE SCAN RESULT: TAP A CARD</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', paddingTop: 12, paddingBottom: 22 }}>
           {useReal
             ? real.map((c, i) => <RealCard key={c.id} card={c} active={i === sel} onPress={() => setSel(i)} w={92} />)
