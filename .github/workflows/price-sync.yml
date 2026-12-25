@@ -1,0 +1,34 @@
+name: Overnight price sync
+
+on:
+  schedule:
+    # 04:00 and 05:00 UTC = 12:00 AM Detroit in summer and winter. The script checks Detroit time itself and
+    # exits at once if it is outside 12:00 AM to 5:00 AM, so the extra trigger is harmless.
+    - cron: '0 4 * * *'
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Test run: sync only 5 cards and ignore the 12-5 AM window'
+        type: boolean
+        default: false
+
+# never two syncs at once
+concurrency:
+  group: price-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run the sync
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: node scripts/sync-prices.js ${{ github.event.inputs.test == 'true' && '--test' || '' }}
