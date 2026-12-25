@@ -203,12 +203,16 @@ export type CardGuess = {
   fakeReasons?: string[];
   /** language printed on the card, in English (null/English means an English card) */
   language?: string | null;
+  holo?: boolean | null;
+  reverseHolo?: boolean | null;
+  firstEdition?: boolean | null;
+  shadowless?: boolean | null;
 };
 /** pass 1 reads the whole card; pass 2 re-reads only the small print (number, set, name) as a second opinion. */
 export async function identifyCard(photo: PhotoData, pass: 1 | 2 = 1): Promise<CardGuess> {
   const small = await shrinkPhoto(photo, pass === 2 ? 1400 : 1000);
   const g = (await post<{ result: CardGuess }>('/api/vision', { task: pass === 2 ? 'card2' : 'card', images: [img(small)] })).result;
-  return { ...g, suspectFake: g?.suspectFake === true, fakeReasons: Array.isArray(g?.fakeReasons) ? g.fakeReasons.filter((x) => typeof x === 'string').slice(0, 5) : [], language: typeof g?.language === 'string' ? g.language.trim().slice(0, 30) : null };
+  return { ...g, suspectFake: g?.suspectFake === true, fakeReasons: Array.isArray(g?.fakeReasons) ? g.fakeReasons.filter((x) => typeof x === 'string').slice(0, 5) : [], language: typeof g?.language === 'string' ? g.language.trim().slice(0, 30) : null, holo: g?.holo === true ? true : g?.holo === false ? false : null, reverseHolo: g?.reverseHolo === true ? true : null, firstEdition: g?.firstEdition === true ? true : g?.firstEdition === false ? false : null, shadowless: g?.shadowless === true ? true : null };
 }
 
 export type AuthVerdict = 'no_flags' | 'some_flags' | 'likely_fake' | 'cannot_tell';

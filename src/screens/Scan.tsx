@@ -13,7 +13,7 @@ import { checkOffer } from '../offer';
 import { ebaySoldUrl } from '../fallback';
 import { Linking } from 'react-native';
 import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, Gauge, HistoryPanel, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
-import { isEnglishCard, mergeCandidates, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
+import { isEnglishCard, mergeCandidates, variantFromGuess, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
 import { imageSignature, photoSignature } from '../shrink';
 import { readCardLocally } from '../ocr';
 import { setHandoff } from '../gradeHandoff';
@@ -222,6 +222,13 @@ export default function Scan() {
   const card = matches && matches.length && !pick ? matches[Math.min(pickIdx, matches.length - 1)] : null;
   const hist = useRawHistory(card);
   const foreign = !isEnglishCard(guess?.language) && !localRead;
+  // The reader saw a 1st Edition stamp or holo foil: pre-select that printing's price (the chips still let the person change it).
+  useEffect(() => {
+    if (!card || !guess || variant !== undefined) return;
+    const v = variantFromGuess(guess, variantList(card).map((x) => x.key));
+    if (v) setVariant(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card?.id, guess]);
   const printings = card ? variantList(card).filter((v) => v.market != null) : [];
   const item: BoxItem | null = useMemo(() => (card ? { id: itemId(card, cond, variant), card, qty: 1, condition: cond, variant } : null), [card, cond, variant]);
   const r = useMemo(() => (item ? rate(item) : null), [item]);

@@ -1,5 +1,6 @@
 import { NearbySell, TierPills } from '../PriceBits';
 import { gradeValue } from '../gradeValue';
+import { decide } from '../decision';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Text, TextInput, View } from 'react-native';
 import { colors, mono, radius } from '../theme';
@@ -91,7 +92,7 @@ export default function Grade({ route }: any) {
   const [changing, setChanging] = useState(false);
   const [card, setCard] = useState<Card | null>(route?.params?.card ?? null);
   const [prices, setPrices] = useState({ raw: '', p10: '', p9: '', p8: '', p7: '' });
-  const [cost, setCost] = useState('30');
+  const [cost, setCost] = useState('25');
   const [fee, setFee] = useState('13');
   const [fetching, setFetching] = useState(false);
   const [fetchMsg, setFetchMsg] = useState('');
@@ -201,6 +202,17 @@ export default function Grade({ route }: any) {
     psa8: toNum(prices.p8),
     psa7: toNum(prices.p7),
   };
+  const dec = est
+    ? decide({
+        raw: gp.raw,
+        graded: { psa10: gp.psa10, psa9: gp.psa9, psa8: gp.psa8, psa7: gp.psa7 },
+        grade: { likely: est.grade, low: est.low, high: est.high },
+        odds: est.odds,
+        photoConfidence: read?.confidence,
+        sellFeePct: toNum(fee) ?? 13,
+        gradingCost: toNum(cost) ?? 25,
+      })
+    : null;
   const gv = est ? gradeValue(est.grade, gp, toNum(cost) ?? 0, toNum(fee) ?? 0) : null;
   const result = odds && showResult ? worthGrading({ prices: gp, odds, gradingCost: toNum(cost) ?? 0, sellFeePct: toNum(fee) ?? 0 }) : null;
 
@@ -294,6 +306,21 @@ export default function Grade({ route }: any) {
           {gv ? (
             <Panel style={{ gap: 12 }} border={gv.netGain != null ? (gv.netGain > 0 ? colors.green : colors.red) : colors.border}>
               <Eyebrow>What this grade is worth</Eyebrow>
+              {dec ? (
+                <View style={{ gap: 6, borderRadius: radius.md, padding: 12, backgroundColor: colors.tintSlot, borderWidth: 1, borderColor: dec.action === 'grade' ? colors.green : dec.action === 'keep' ? colors.border : colors.amber }}>
+                  <Text style={{ color: dec.action === 'grade' ? colors.green : dec.action === 'keep' ? colors.muted : colors.amber, fontSize: 13, fontWeight: '800', letterSpacing: 2 }}>
+                    RECOMMENDATION: {dec.action.toUpperCase()}
+                  </Text>
+                  <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>{dec.headline}</Text>
+                  {dec.reasons.map((x) => <Text key={x} style={{ color: colors.muted, lineHeight: 20 }}>• {x}</Text>)}
+                  {dec.netRaw != null && dec.netGradedExpected != null ? (
+                    <Text style={{ color: colors.text, lineHeight: 21 }}>
+                      Sell raw: about {formatMoney(dec.netRaw)}. Grade first (expected): about {formatMoney(dec.netGradedExpected)}
+                      {dec.netGradedLow != null && dec.netGradedHigh != null ? `, anywhere from ${formatMoney(dec.netGradedLow)} to ${formatMoney(dec.netGradedHigh)} depending on the grade.` : '.'}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
               <Text style={{ color: colors.muted }}>Estimated grade</Text>
               <Text style={{ color: gradeColor(est.grade), fontSize: 30, fontWeight: '800' }}>PSA {est.grade}</Text>
               {gv.gradedPrice != null ? (

@@ -112,3 +112,21 @@ export function orderByArtwork(distances: (number | null)[]): number[] | null {
 
 /** True for an English card, or when the language is unknown. Anything else gets the "prices may be very different" notice. */
 export const isEnglishCard = (language?: string | null): boolean => !language || /^\s*(english|en|eng|unknown|n\/a|none)\s*$/i.test(language);
+
+/**
+ * Which printing price to use, from what the reader saw. Only picks when the card has that printing in its price data
+ * and the reader was sure; otherwise returns undefined and the person picks the printing chip.
+ */
+export function variantFromGuess(g: { holo?: boolean | null; reverseHolo?: boolean | null; firstEdition?: boolean | null }, keys: string[]): string | undefined {
+  const has = (k: string) => keys.includes(k);
+  if (g.firstEdition === true) {
+    if (g.holo === true && has('1stEditionHolofoil')) return '1stEditionHolofoil';
+    if (g.holo === false && has('1stEditionNormal')) return '1stEditionNormal';
+    if (keys.filter((k) => /^1stEdition/.test(k)).length === 1) return keys.find((k) => /^1stEdition/.test(k));
+    return undefined;
+  }
+  if (g.reverseHolo === true && has('reverseHolofoil')) return 'reverseHolofoil';
+  if (g.holo === true && has('holofoil') && !keys.some((k) => /^1stEdition/.test(k) && g.firstEdition == null)) return 'holofoil';
+  if (g.holo === false && g.reverseHolo !== true && has('normal')) return 'normal';
+  return undefined;
+}
