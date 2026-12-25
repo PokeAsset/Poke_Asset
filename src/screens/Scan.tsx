@@ -14,6 +14,7 @@ import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, Gauge, HistoryPanel, L
 import { mergeCandidates, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
 import { imageSignature, photoSignature } from '../shrink';
 import { readCardLocally } from '../ocr';
+import { setHandoff } from '../gradeHandoff';
 import { cardSummaryText, shareText } from '../share';
 import { notify } from '../ui';
 import { CardRow } from './CardDetail';
@@ -340,7 +341,7 @@ export default function Scan() {
                   Worth grading? {r.verdict === 'grade' ? 'Maybe, check it' : 'Probably not'}
                 </Text>
               </View>
-              <Btn label="Estimate its grade" icon="speedometer-outline" onPress={() => nav.navigate('Tabs', { screen: 'GradeTab', params: { card } })} />
+              <Btn kind="gold" label="Is this card worth grading?" icon="speedometer-outline" onPress={() => { setHandoff(card, photo.photo); nav.navigate('Tabs', { screen: 'GradeTab', params: { card } }); }} />
             </View>
           ) : null}
 

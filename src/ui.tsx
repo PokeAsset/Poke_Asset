@@ -319,7 +319,7 @@ export function usePhoto() {
       setError('Could not open the camera.');
     }
   };
-  return { uri: photo?.uri ?? null, photo, error, choose, shoot, clear: () => setPhoto(null) };
+  return { uri: photo?.uri ?? null, photo, error, choose, shoot, clear: () => setPhoto(null), set: (p: PhotoData | null) => { setPhoto(p); setError(''); } };
 }
 
 export function PhotoSlot({

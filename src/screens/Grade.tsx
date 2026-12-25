@@ -12,6 +12,8 @@ import FeedbackBox from '../FeedbackBox';
 import { useStore } from '../store';
 import { Card } from '../types';
 import { useCardSearch } from './Home';
+import { useFocusEffect } from '@react-navigation/native';
+import { takeHandoff } from '../gradeHandoff';
 
 const inputStyle = () => ({
   borderWidth: 1,
@@ -86,6 +88,7 @@ export default function Grade({ route }: any) {
   const [mb, setMb] = useState({ l: '', r: '', t: '', b: '' });
 
   const search = useCardSearch();
+  const [changing, setChanging] = useState(false);
   const [card, setCard] = useState<Card | null>(route?.params?.card ?? null);
   const [prices, setPrices] = useState({ raw: '', p10: '', p9: '', p8: '', p7: '' });
   const [cost, setCost] = useState('30');
@@ -108,6 +111,22 @@ export default function Grade({ route }: any) {
       p7: p('PSA 7') || old.p7,
     }));
   }, [card, extras]);
+
+  // Coming from a scan: use that card and its front photo, so only the back photo is left to add.
+  useFocusEffect(
+    React.useCallback(() => {
+      const h = takeHandoff();
+      if (!h) return;
+      setCard(h.card);
+      setChanging(false);
+      setRead(null);
+      setShowResult(false);
+      setError('');
+      front.set(h.front);
+      back.clear();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
 
   const pick = (p: ReturnType<typeof usePhoto>) => () =>
     Platform.OS === 'web'
@@ -195,6 +214,13 @@ export default function Grade({ route }: any) {
         title="Estimate a grade before you submit"
         text="Upload the front and back of one card. The app lists what it can see in centering, corners, edges and surface, then works out a PSA-style grade from PSA's published grading standards, and tells you if grading it is likely to make money."
       />
+      {card ? (
+        <Panel border={colors.gold} style={{ gap: 4 }}>
+          <Text style={{ color: colors.gold, fontWeight: '800' }}>Checking this card</Text>
+          <Text style={{ color: colors.text, fontSize: 17 }}>{card.name} · {card.set.name} #{card.number}</Text>
+          {front.photo && !back.photo ? <Text style={{ color: colors.muted }}>Your scan photo is the front. Add a photo of the back, then tap Estimate grade.</Text> : null}
+        </Panel>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Panel style={{ flex: 1, padding: 14 }}>
           <PhotoSlot label="FRONT" uri={front.uri} onPress={pick(front)} />
@@ -330,13 +356,18 @@ export default function Grade({ route }: any) {
         ) : (
           <Text style={{ color: colors.muted }}>Pick the card so we can use its prices.</Text>
         )}
-        <SearchBox value={search.text} onChangeText={search.setText} placeholder={card ? 'Change card' : 'Search the card'} />
+        {card && !changing ? (
+          <Text style={{ color: colors.gold, fontWeight: '700' }} onPress={() => setChanging(true)}>Not this card? Change it</Text>
+        ) : (
+          <SearchBox value={search.text} onChangeText={search.setText} placeholder={card ? 'Change card' : 'Search the card'} />
+        )}
         {search.results.slice(0, 4).map((c) => (
           <Text
             key={c.id}
             style={{ color: colors.text, paddingVertical: 6 }}
             onPress={() => {
               setCard(c);
+              setChanging(false);
               search.setText('');
               setShowResult(false);
             }}
