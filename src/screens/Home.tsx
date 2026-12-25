@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, radius, themed } from '../theme';
@@ -13,6 +13,7 @@ import ShopCard from '../ShopCard';
 import { useBox } from '../shoeboxStore';
 import { useShowMore } from '../features';
 import { rateAll, summarize } from '../shoebox';
+import { GlowPressable, HeroVisual, Reveal } from '../HomeVisual';
 
 export function useCardSearch() {
   const [text, setText] = useState('');
@@ -51,6 +52,8 @@ export default function Home() {
   const boxSum = summarize(rateAll(box));
   const copies = totals.singles.copies + totals.sealed.items;
   const search = useCardSearch();
+  const { width: screenW } = useWindowDimensions();
+  const wide = screenW >= 900;
   const [featured, setFeatured] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -62,6 +65,7 @@ export default function Home() {
   }, []);
 
   const open = (card: Card) => nav.navigate('CardDetail', { card });
+  let order = 0;
 
   const tool = (
     title: string,
@@ -70,40 +74,47 @@ export default function Home() {
     go: () => void,
     hot?: boolean,
   ) => (
-    <Pressable key={title} onPress={go} style={[h.tool, hot && { borderColor: colors.tintGoldBorder }]}>
-      <View style={h.toolIcon}>
-        <Ionicons name={icon} size={24} color={colors.amber} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={h.toolTitle}>{title}</Text>
-        <Text style={h.toolSub}>{sub}</Text>
-      </View>
-    </Pressable>
+    <Reveal key={title} delay={(order++ % 4) * 90} style={{ width: '48.5%' }}>
+      <GlowPressable onPress={go} style={[h.tool, { width: '100%' }, hot && { borderColor: colors.tintGoldBorder }]}>
+        <View style={h.toolIcon}>
+          <Ionicons name={icon} size={24} color={colors.amber} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={h.toolTitle}>{title}</Text>
+          <Text style={h.toolSub}>{sub}</Text>
+        </View>
+      </GlowPressable>
+    </Reveal>
   );
 
   return (
     <Screen>
-      <Panel style={{ padding: 22, gap: 16, borderRadius: radius.lg }}>
-        <View style={h.badge}>
-          <Ionicons name="archive-outline" size={16} color={colors.amber} />
-          <Text style={h.badgeText}>STOP THE LOWBALL</Text>
+      <Panel style={{ padding: 22, gap: 20, borderRadius: radius.lg, flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'stretch' }}>
+        <View style={{ flex: wide ? 1 : undefined, gap: 16 }}>
+            <View style={h.badge}>
+              <Ionicons name="archive-outline" size={16} color={colors.amber} />
+              <Text style={h.badgeText}>SHOEBOX MODE • INSTANT VALUE CHECKER</Text>
+            </View>
+            <Text style={h.hero}>Found old Pokémon cards? Check them before you sell.</Text>
+            <Body>
+              Found a binder in the attic? Find out what the cards are worth, then see if an offer is fair, before a reseller or a card shop lowballs you.
+            </Body>
+            <Btn
+              kind="gold"
+              icon="archive-outline"
+              label={box.length ? 'Continue my box' : 'Start my box'}
+              onPress={() => nav.navigate('Shoebox')}
+            />
+            <Btn
+              icon="pricetag-outline"
+              label="Someone made me an offer"
+              onPress={() => nav.navigate('Tabs', { screen: 'Check' })}
+            />
+            <Text style={{ color: colors.muted, fontSize: 14 }}>No account needed. Your box stays on this device.</Text>
         </View>
-        <Text style={h.hero}>Found old Pokémon cards? Check them before you sell.</Text>
-        <Body>
-          Found a binder in the attic? Find out what the cards are worth, then see if an offer is fair, before a reseller or a card shop lowballs you.
-        </Body>
-        <Btn
-          kind="gold"
-          icon="archive-outline"
-          label={box.length ? 'Continue my box' : 'Start my box'}
-          onPress={() => nav.navigate('Shoebox')}
-        />
-        <Btn
-          icon="pricetag-outline"
-          label="Someone made me an offer"
-          onPress={() => nav.navigate('Tabs', { screen: 'Check' })}
-        />
-        <Text style={{ color: colors.muted, fontSize: 14 }}>No account needed. Your box stays on this device.</Text>
+        <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', paddingVertical: 14 }}>
+          <HeroVisual />
+        </View>
       </Panel>
 
       {triggered.length ? (
@@ -140,14 +151,16 @@ export default function Home() {
             ['search-outline', '1. Add the cards', 'Search by name or the number printed on each card.'],
             ['cash-outline', '2. See what each is worth', 'Prices come from TCGplayer, lowered for condition, with eBay fees taken out.'],
             ['list-outline', '3. Get a plan', 'Each card gets a suggestion: sell, check for grading, sell in a lot, or bulk.'],
-          ].map(([ic, t, d]) => (
-            <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-              <Ionicons name={ic as any} size={24} color={colors.amber} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>{t}</Text>
-                <Text style={{ color: colors.muted }}>{d}</Text>
-              </View>
-            </View>
+          ].map(([ic, t, d], i) => (
+            <Reveal key={t} delay={i * 140}>
+              <GlowPressable style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10, borderRadius: radius.md, borderWidth: 1, borderColor: 'transparent' }}>
+                <Ionicons name={ic as any} size={24} color={colors.amber} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>{t}</Text>
+                  <Text style={{ color: colors.muted }}>{d}</Text>
+                </View>
+              </GlowPressable>
+            </Reveal>
           ))}
         </Panel>
       )}
@@ -311,6 +324,8 @@ export default function Home() {
 const h = themed(() => StyleSheet.create({
   hero: { color: colors.text, fontSize: 42, fontWeight: '800', letterSpacing: -1 },
   badge: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -321,7 +336,7 @@ const h = themed(() => StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  badgeText: { color: colors.amber, fontWeight: '700', letterSpacing: 3, fontSize: 14 },
+  badgeText: { color: colors.amber, fontWeight: '700', letterSpacing: 1.5, fontSize: 13, flexShrink: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   wide: {
     flexDirection: 'row',
