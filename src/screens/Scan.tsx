@@ -13,6 +13,7 @@ import { checkOffer } from '../offer';
 import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, Gauge, HistoryPanel, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
 import { mergeCandidates, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
 import { imageSignature, photoSignature } from '../shrink';
+import { readCardLocally } from '../ocr';
 import { cardSummaryText, shareText } from '../share';
 import { notify } from '../ui';
 import { CardRow } from './CardDetail';
@@ -86,6 +87,7 @@ export default function Scan() {
   const [typeOpen, setTypeOpen] = useState(false);
   const [typedName, setTypedName] = useState('');
   const [typedNum, setTypedNum] = useState('');
+  const [localRead, setLocalRead] = useState(false);
 
   const resetResult = () => {
     setError('');
@@ -98,6 +100,7 @@ export default function Scan() {
     setShowOthers(false);
     setPick(null);
     setNote('');
+    setLocalRead(false);
   };
 
   /** Puts the candidates in order of how much their artwork looks like the photo. Only reorders when every picture could be compared. */
@@ -119,6 +122,17 @@ export default function Scan() {
     setBusy(true);
     resetResult();
     try {
+      // First try reading the card right on this device (free, no AI scan used).
+      setNote('Reading the card on your device…');
+      const local = await readCardLocally(photo.photo);
+      if (local) {
+        const top = local.cards[0];
+        setGuess({ name: top.name, number: top.number, setName: top.set.name, confidence: 0.92, notes: 'Read on your device' });
+        setMatches(local.cards);
+        setLocalRead(true);
+        return;
+      }
+      setNote('Asking the AI to read the card…');
       const g1 = await identifyCard(photo.photo);
       setGuess(g1);
       let m1: Card[] = g1.name ? await matchCards(g1.name, g1.number, g1.setName) : [];
@@ -248,6 +262,7 @@ export default function Scan() {
           <Btn kind="gold" icon="search" label="Look it up" disabled={busy} onPress={lookUpTyped} />
         </Panel>
       ) : null}
+      {localRead && card ? <Text style={{ color: colors.green, fontSize: 13 }}>Read on your device. No AI scan was used.</Text> : null}
       {pick ? (
         <Panel style={{ gap: 10, borderWidth: 1, borderColor: colors.amber }}>
           <Text style={{ color: colors.amber, fontSize: 18, fontWeight: '800' }}>Not sure which card this is</Text>

@@ -166,6 +166,14 @@ async function query(q: string, pageSize = 24, orderBy?: string): Promise<Card[]
   return json.data as Card[];
 }
 
+/** Cards with this collector number in a set whose printed total matches (for example 13 of 108). Used to read a card without AI. */
+export async function lookupByNumber(number: string, total: string): Promise<Card[]> {
+  const n = number.replace(/"/g, '').trim();
+  const t = total.replace(/\D/g, '');
+  if (!n || !t) return [];
+  return query(`number:"${n}" set.printedTotal:${t}`, 20).catch(() => [] as Card[]);
+}
+
 export async function searchCards(text: string): Promise<Card[]> {
   const t = text.trim();
   if (!t) return [];
