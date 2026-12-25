@@ -10,8 +10,10 @@ import { useBox } from '../shoeboxStore';
 import { BoxItem, addItem, itemId, rate } from '../shoebox';
 import { variantList } from '../api';
 import { checkOffer } from '../offer';
+import { ebaySoldUrl } from '../fallback';
+import { Linking } from 'react-native';
 import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, Gauge, HistoryPanel, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
-import { mergeCandidates, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
+import { isEnglishCard, mergeCandidates, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
 import { imageSignature, photoSignature } from '../shrink';
 import { readCardLocally } from '../ocr';
 import { setHandoff } from '../gradeHandoff';
@@ -219,6 +221,7 @@ export default function Scan() {
 
   const card = matches && matches.length && !pick ? matches[Math.min(pickIdx, matches.length - 1)] : null;
   const hist = useRawHistory(card);
+  const foreign = !isEnglishCard(guess?.language) && !localRead;
   const printings = card ? variantList(card).filter((v) => v.market != null) : [];
   const item: BoxItem | null = useMemo(() => (card ? { id: itemId(card, cond, variant), card, qty: 1, condition: cond, variant } : null), [card, cond, variant]);
   const r = useMemo(() => (item ? rate(item) : null), [item]);
@@ -326,8 +329,17 @@ export default function Scan() {
           ) : null}
           <VintagePanel card={card} />
 
+          {foreign ? (
+            <View style={{ gap: 8, borderWidth: 1, borderColor: colors.amber, borderRadius: radius.md, padding: 12 }}>
+              <Text style={{ color: colors.amber, fontWeight: '800', fontSize: 16 }}>This looks like a {guess?.language} card</Text>
+              <Text style={{ color: colors.text, lineHeight: 21 }}>
+                The price below is for the English version of this card. {guess?.language} cards sell in their own market and can be worth much more or much less, so do not use this number to judge an offer.
+              </Text>
+              <Btn icon="receipt-outline" label={`See ${guess?.language} sold listings on eBay`} onPress={() => Linking.openURL(ebaySoldUrl(`${card.name} ${guess?.language} ${(card.number ?? '').split('/')[0]}`)).catch(() => {})} />
+            </View>
+          ) : null}
           <View>
-            <Text style={{ color: colors.muted }}>Market value</Text>
+            <Text style={{ color: colors.muted }}>{foreign ? 'English version value (not this card)' : 'Market value'}</Text>
             <Text style={{ color: colors.text, fontSize: 40, fontWeight: '800' }}>{r.unit == null ? 'No price yet' : formatMoney(r.unit)}</Text>
           </View>
           {r.unit != null ? <TierPills value={r.unit} /> : <AskingBox card={card} />}
@@ -387,7 +399,7 @@ export default function Scan() {
           <Btn
             kind="gold"
             icon="add"
-            label={added ? 'Added to your box' : 'Add to My Box'}
+            label={added ? 'Added to your box' : foreign ? 'Add to My Box (counted at English price)' : 'Add to My Box'}
             onPress={() => {
               updateBox((p) => addItem(p, card, cond, variant));
               setAdded(true);

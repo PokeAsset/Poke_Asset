@@ -5,7 +5,7 @@ import type { PhotoData } from './ui';
 import { shrinkPhoto } from './shrink';
 import { lookupByNumber } from './api';
 import { Card } from './types';
-import { parseCollector, pickByName } from './ocrlogic';
+import { looksNonEnglish, parseCollector, pickByName } from './ocrlogic';
 
 const SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 const canWeb = () => Platform.OS === 'web' && typeof document !== 'undefined';
@@ -104,6 +104,7 @@ export async function readCardLocally(photo: PhotoData, ms = 20000): Promise<Loc
     const work = (async () => {
       const small = await shrinkPhoto(photo, 1400, 0.85);
       let text = await recognize(dataUrl(small));
+      if (looksNonEnglish(text)) return null; // other languages go to the AI, which reports the language
       let nums = parseCollector(text);
       if (!nums.length) {
         const crop = await cropBottom(small);

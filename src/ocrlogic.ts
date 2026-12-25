@@ -26,6 +26,14 @@ export function parseCollector(text: string): Collector[] {
   return out;
 }
 
+const ENGLISH_WORDS = /\b(weakness|resistance|retreat)\b/i;
+const FOREIGN_WORDS = /(faiblesse|r[ée]sistance|retraite|schw[äa]che|r[üu]ckzug|debilidad|retirada|debolezza|ritirata|fraqueza|recuo|\bPV\b|\bKP\b|\bPS\b)/i;
+/** The on-device reader only knows English. If the text has other scripts or other languages' card words, hand the card to the AI. */
+export function looksNonEnglish(text: string): boolean {
+  if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(text)) return true; // Japanese, Chinese, Korean
+  return FOREIGN_WORDS.test(text) && !ENGLISH_WORDS.test(text);
+}
+
 const norm = (s: string) => s.toLowerCase().replace(/é/g, 'e').replace(/[^a-z0-9]/g, '');
 
 /** Does `needle` appear in `hay`, allowing about one wrong letter per five (text readers slip). */

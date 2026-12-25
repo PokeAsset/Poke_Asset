@@ -109,3 +109,6 @@ export function orderByArtwork(distances: (number | null)[]): number[] | null {
   if (distances.some((d) => d == null || !isFinite(d as number))) return null;
   return distances.map((d, i) => ({ d: d as number, i })).sort((x, y) => x.d - y.d).map((x) => x.i);
 }
+
+/** True for an English card, or when the language is unknown. Anything else gets the "prices may be very different" notice. */
+export const isEnglishCard = (language?: string | null): boolean => !language || /^\s*(english|en|eng|unknown|n\/a|none)\s*$/i.test(language);

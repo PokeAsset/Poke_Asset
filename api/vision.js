@@ -5,7 +5,9 @@ const PROMPTS = {
   card:
     'You identify Pokémon trading cards from a photo. Read the printed text on the card. ' +
     'Return JSON: {"name": string, "setName": string|null, "number": string|null (collector number before the slash), ' +
-    '"printedTotal": string|null, "rarity": string|null, "confidence": number 0-1, "notes": string}. ' +
+    '"printedTotal": string|null, "rarity": string|null, "confidence": number 0-1, "notes": string, ' +
+    '"language": string (the language printed on the card, in English, like English, Japanese, Korean, Chinese, French, German, Spanish, Italian or Portuguese)}. ' +
+    'For a card that is not in English, put the ENGLISH card name in "name" when you know it (for example Charizard for リザードン) so it can be matched, and write the printed name in "notes". ' +
     'The photo may be taken upright, sideways or upside down, or with the phone held either way: turn the card in your mind and read it. ' +
     'Also add "suspectFake": boolean and "fakeReasons": [string]. Set suspectFake true when the card is clearly a counterfeit or fan-made card: ' +
     'the printed name does not match the artwork (a Charizard picture named Caterpie), the HP/type/attacks are impossible for that Pokémon, HP is above 380, or the text is misspelled or invented. ' +
@@ -16,7 +18,8 @@ const PROMPTS = {
     'the collector number (like 025/165), the set total, any set code or symbol, the copyright year, the HP and stage, and the card name. ' +
     'The photo may be upright, sideways or upside down: turn the card in your mind. ' +
     'Return JSON: {"name": string|null, "setName": string|null, "number": string|null (collector number before the slash), ' +
-    '"printedTotal": string|null, "rarity": string|null, "confidence": number 0-1, "notes": string, "suspectFake": boolean, "fakeReasons": [string]}. ' +
+    '"printedTotal": string|null, "rarity": string|null, "confidence": number 0-1, "notes": string, "suspectFake": boolean, "fakeReasons": [string], ' +
+    '"language": string (the language printed on the card, in English, like English or Japanese)}. ' +
     'Never guess a number you cannot read: use null. If it is not a Pokémon card, return {"name": null, "confidence": 0, "notes": "why", "suspectFake": false}.',
   authenticity:
     'You screen photos of Pokémon cards for signs of a counterfeit. You are NOT an authenticator: one phone photo cannot prove a card is real or fake, ' +
