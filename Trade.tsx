@@ -176,3 +176,7 @@ export default function Trade() {
     </Screen>
   );
 }
+
+
+
+
