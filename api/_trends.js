@@ -20,26 +20,77 @@ function pct(a, b) {
   return Math.round(((a - b) / b) * 1000) / 10;
 }
 
-function shape(p) {
+const r2 = (n) => (typeof n === 'number' ? Math.round(n * 100) / 100 : null);
+
+/**
+ * Turns a stored price row into the answer. Cardmarket averages are in euros; when a rate is given they are
+ * converted to US dollars (TCGplayer's own market price is already dollars).
+ */
+function shape(p, rate = null) {
+  const k = rate && rate > 0 ? rate : 1;
+  const c = (v) => (typeof v === 'number' ? r2(v * k) : null);
   const holo = p.cm_avg1_holo != null || p.cm_avg30_holo != null;
-  const d1 = holo && p.cm_avg1 == null ? p.cm_avg1_holo : p.cm_avg1;
-  const d7 = holo && p.cm_avg7 == null ? p.cm_avg7_holo : p.cm_avg7;
-  const d30 = holo && p.cm_avg30 == null ? p.cm_avg30_holo : p.cm_avg30;
+  const d1 = c(holo && p.cm_avg1 == null ? p.cm_avg1_holo : p.cm_avg1);
+  const d7 = c(holo && p.cm_avg7 == null ? p.cm_avg7_holo : p.cm_avg7);
+  const d30 = c(holo && p.cm_avg30 == null ? p.cm_avg30_holo : p.cm_avg30);
   return {
     available: d1 != null || d7 != null || d30 != null || p.tcgplayer_market != null,
-    day1: d1 ?? null,
-    day7: d7 ?? null,
-    day30: d30 ?? null,
-    holoDay1: p.cm_avg1_holo ?? null,
-    holoDay7: p.cm_avg7_holo ?? null,
-    holoDay30: p.cm_avg30_holo ?? null,
-    trend: p.cm_trend ?? null,
+    day1: d1,
+    day7: d7,
+    day30: d30,
+    trend: c(p.cm_trend),
     usdMarket: p.tcgplayer_market ?? null,
-    changePct: pct(d1, d30),
-    currency: 'EUR',
-    source: 'Cardmarket (Europe, euros)',
+    // 7-day against 30-day: the 1-day average rests on very few sales for rare cards and swings wildly
+    changePct: pct(d7 ?? d1, d30),
+    currency: rate ? 'USD' : 'EUR',
+    rate: rate || null,
+    source: rate ? 'Cardmarket averages, converted from euros to US dollars' : 'Cardmarket (Europe, euros)',
     updated: p.synced_at || null,
+    history: [],
   };
+}
+
+const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * Points for the line chart. Real nightly readings (TCGplayer dollars) when at least two different days are stored.
+ * Otherwise the three averages, placed at the middle of their windows (30 days: 15 days ago, 7 days: 4 days ago, 1 day: today).
+ */
+function buildHistory(shaped, rows, now = Date.now()) {
+  const byDay = new Map();
+  for (const r of rows || []) {
+    if (r && typeof r.tcgplayer_market === 'number' && r.captured_at) byDay.set(String(r.captured_at).slice(0, 10), r.tcgplayer_market);
+  }
+  if (byDay.size >= 2) return [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, price]) => ({ date, price: r2(price) }));
+  if (shaped.currency !== 'USD') return [];
+  const DAY = 86400000;
+  return [
+    { date: iso(now - 15 * DAY), price: shaped.day30 },
+    { date: iso(now - 4 * DAY), price: shaped.day7 },
+    { date: iso(now), price: shaped.day1 },
+  ].filter((x) => typeof x.price === 'number');
+}
+
+let rateCache = null; // { rate, t }
+const RATE_SOURCES = [
+  (j) => j && j.rates && j.rates.USD, // both sources below answer with { rates: { USD } }
+];
+async function usdPerEur(getJson = tcgdexJson, now = Date.now()) {
+  if (rateCache && now - rateCache.t < 12 * 3600_000) return rateCache.rate;
+  const urls = ['https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD', 'https://open.er-api.com/v6/latest/EUR'];
+  for (const u of urls) {
+    try {
+      const j = await getJson(u, 5000);
+      const v = Number(RATE_SOURCES[0](j));
+      if (isFinite(v) && v > 0.5 && v < 3) {
+        rateCache = { rate: v, t: now };
+        return v;
+      }
+    } catch {
+      // try the next source
+    }
+  }
+  return rateCache ? rateCache.rate : null; // an older rate beats none
 }
 
 async function tcgdexJson(url, ms = 8000) {
@@ -55,7 +106,7 @@ async function tcgdexJson(url, ms = 8000) {
 }
 
 /** Reads the trend straight from TCGdex when the overnight sync has not stored this card yet. */
-async function liveFromTcgdex(name, number, setName, total, getJson = tcgdexJson) {
+async function liveFromTcgdex(name, number, setName, total, getJson = tcgdexJson, rate = null) {
   const base = 'https://api.tcgdex.net/v2/en';
   const brief = await getJson(`${base}/cards?name=${encodeURIComponent(name)}`);
   const picks = filterBrief(brief, number, 5);
@@ -72,8 +123,8 @@ async function liveFromTcgdex(name, number, setName, total, getJson = tcgdexJson
   const bySet = want ? ordered.find((d) => d && d.set && (norm(d.set.name) === want || norm(d.set.name).includes(want) || want.includes(norm(d.set.name)))) : null;
   for (const d of [bySet, ...ordered]) {
     if (!d) continue;
-    const out = shape({ ...extractPricing(d), synced_at: new Date().toISOString() });
-    if (out.available) return { ...out, live: true };
+    const out = shape({ ...extractPricing(d), synced_at: new Date().toISOString() }, rate);
+    if (out.available) return { ...out, history: buildHistory(out, []), live: true };
   }
   return null;
 }
@@ -88,6 +139,7 @@ module.exports = async (req, res) => {
   const total = String(q.total || '').replace(/\D/g, '').slice(0, 4);
   if (!name || !number) return send(res, 400, { error: 'Needs name and number.' });
   const cache = () => res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+  const rate = await usdPerEur();
 
   // 1) the stored copy from the overnight sync (fast)
   if (url && key) {
@@ -103,10 +155,11 @@ module.exports = async (req, res) => {
       if (row) {
         const prices = await get(`card_prices?select=*&card_id=eq.${encodeURIComponent(row.id)}&limit=1`);
         if (prices.length) {
-          const out = shape(prices[0]);
+          const out = shape(prices[0], rate);
           if (out.available) {
+            const hist = await get(`price_history?select=captured_at,tcgplayer_market&card_id=eq.${encodeURIComponent(row.id)}&order=captured_at.asc&limit=400`).catch(() => []);
             cache();
-            return send(res, 200, out);
+            return send(res, 200, { ...out, history: buildHistory(out, hist) });
           }
         }
       }
@@ -117,7 +170,7 @@ module.exports = async (req, res) => {
 
   // 2) not stored yet: ask TCGdex directly
   try {
-    const live = await liveFromTcgdex(name, number, setName, total);
+    const live = await liveFromTcgdex(name, number, setName, total, tcgdexJson, rate);
     if (live) {
       cache();
       return send(res, 200, live);
@@ -129,4 +182,6 @@ module.exports = async (req, res) => {
 };
 module.exports.pickBySet = pickBySet;
 module.exports.liveFromTcgdex = liveFromTcgdex;
+module.exports.buildHistory = buildHistory;
+module.exports.usdPerEur = usdPerEur;
 module.exports.shape = shape;

@@ -384,7 +384,7 @@ export function ListingPanel({ card, condition, value, printing, offer }: { card
 /* ---------------- update 47: confidence, history, alerts, corrections ---------------- */
 
 import { fetchGraded, sendScanCorrection } from './server';
-import { PriceChart } from './charts';
+import { MarketChart, PriceChart } from './charts';
 import { useStore } from './store';
 import { Confidence } from './scanlogic';
 import { typicalPrice } from './scanlogic';
@@ -559,7 +559,7 @@ export function ForeignMatch({ guess }: { guess: CardGuess }) {
   );
 }
 
-/** Market chart: 30-day, 7-day and 1-day average price (from TCGdex), as three bars, oldest to newest. Shows nothing when there is no data. */
+/** Market chart in US dollars: a line chart with range buttons, plus the 1-day, 7-day and 30-day averages. Shows nothing when there is no data. */
 export function TrendsPanel({ name, number, setName, total }: { name: string; number: string; setName: string; total?: string | number | null }) {
   const [t, setT] = useState<Trends | null>(null);
   useEffect(() => {
@@ -571,36 +571,38 @@ export function TrendsPanel({ name, number, setName, total }: { name: string; nu
     };
   }, [name, number, setName, total]);
   if (!t || !t.available || (t.day1 == null && t.day7 == null && t.day30 == null)) return null;
-  const bars: { label: string; v: number | null | undefined }[] = [
-    { label: '30 day', v: t.day30 },
-    { label: '7 day', v: t.day7 },
+  const usd = t.currency === 'USD';
+  const sym = usd ? '$' : '€';
+  const chips: { label: string; v: number | null | undefined }[] = [
     { label: '1 day', v: t.day1 },
+    { label: '7 day', v: t.day7 },
+    { label: '30 day', v: t.day30 },
   ];
-  const max = Math.max(...bars.map((b) => b.v ?? 0), 0.01);
-  const ch = t.changePct;
-  const up = (ch ?? 0) >= 0;
+  const pts = t.history ?? [];
   return (
-    <View style={{ gap: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12 }}>
+    <View style={{ gap: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Market trend</Text>
-        {ch != null ? <Text style={{ color: up ? colors.green : colors.amber, fontWeight: '800' }}>{up ? '▲' : '▼'} {Math.abs(ch)}%</Text> : null}
+        {t.changePct != null ? (
+          <Text style={{ color: t.changePct >= 0 ? colors.green : colors.amber, fontWeight: '800' }}>
+            {t.changePct >= 0 ? '▲' : '▼'} {Math.abs(t.changePct)}% <Text style={{ color: colors.muted, fontWeight: '400', fontSize: 12 }}>7 day vs 30 day</Text>
+          </Text>
+        ) : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12, height: 120 }}>
-        {bars.map((b) => (
-          <View key={b.label} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: 120 }}>
-            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 13, marginBottom: 4 }}>{b.v == null ? 'n/a' : `€${b.v.toFixed(2)}`}</Text>
-            <View style={{ width: '70%', height: Math.max(4, Math.round(((b.v ?? 0) / max) * 70)), borderRadius: 6, backgroundColor: b.v == null ? colors.border : b.label === '1 day' ? colors.gold : colors.muted }} />
+      {usd && pts.length >= 2 ? <MarketChart series={[{ label: 'Market price (USD)', points: pts }]} height={180} /> : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {chips.map((c) => (
+          <View key={c.label} style={{ flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 8, alignItems: 'center' }}>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>{c.label} avg</Text>
+            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{c.v == null ? 'n/a' : `${sym}${c.v.toFixed(2)}`}</Text>
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        {bars.map((b) => (
-          <Text key={b.label} style={{ flex: 1, textAlign: 'center', color: colors.muted, fontSize: 12 }}>{b.label} avg</Text>
-        ))}
-      </View>
-      {t.usdMarket != null ? <Text style={{ color: colors.muted, fontSize: 12 }}>TCGplayer market (USD) via TCGdex: ${t.usdMarket.toFixed(2)}</Text> : null}
-      <Text style={{ color: colors.muted, fontSize: 12 }}>
-        Averages of recent sales from {t.source ?? 'Cardmarket'}, in euros, so a rough guide for US prices. Change compares the 1-day average with the 30-day average.
+      {t.usdMarket != null ? <Text style={{ color: colors.muted, fontSize: 12 }}>TCGplayer market price right now: ${t.usdMarket.toFixed(2)}</Text> : null}
+      <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>
+        {usd
+          ? `Averages come from Cardmarket (Europe) and are converted to US dollars at about ${t.rate ? t.rate.toFixed(3) : ''} dollars per euro, so treat them as a guide. The line joins the 30-day, 7-day and 1-day averages until the app has saved enough nightly prices to draw a full line. The 1-day average rests on very few sales for rare cards, so it can jump around.`
+          : 'These are European (Cardmarket) prices in euros. The dollar conversion is not available right now, so no chart is drawn.'}
       </Text>
     </View>
   );
