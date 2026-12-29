@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { Card, GradedInfo, SeriesPoint } from './types';
-import { shrinkPhoto } from './shrink';
+import { shrinkPhoto, shrinkToWidth } from './shrink';
 import type { PhotoData } from './ui';
 
 /**
@@ -209,11 +209,20 @@ export type CardGuess = {
   firstEdition?: boolean | null;
   shadowless?: boolean | null;
 };
+export type FastRead = { cardName: string | null; cardNumber: string | null; rarity: string | null };
+/** The quick read: a 600 px-wide photo, and the AI answers with only the name, number and rarity. */
+export async function identifyCardFast(photo: PhotoData): Promise<FastRead> {
+  const small = await shrinkToWidth(photo, 600, 0.75);
+  const r = (await post<{ result: FastRead }>('/api/vision', { task: 'cardFast', images: [img(small)] })).result;
+  const f = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
+  return { cardName: f(r?.cardName, 60), cardNumber: f(r?.cardNumber, 12), rarity: f(r?.rarity, 40) };
+}
+
 /** pass 1 reads the whole card; pass 2 re-reads only the small print (number, set, name) as a second opinion. */
 export async function identifyCard(photo: PhotoData, pass: 1 | 2 = 1): Promise<CardGuess> {
   const small = await shrinkPhoto(photo, pass === 2 ? 1400 : 1000);
   const g = (await post<{ result: CardGuess }>('/api/vision', { task: pass === 2 ? 'card2' : 'card', images: [img(small)] })).result;
-  return { ...g, suspectFake: g?.suspectFake === true, fakeReasons: Array.isArray(g?.fakeReasons) ? g.fakeReasons.filter((x) => typeof x === 'string').slice(0, 5) : [], language: typeof g?.language === 'string' ? g.language.trim().slice(0, 30) : null, printedName: typeof g?.printedName === 'string' ? g.printedName.trim().slice(0, 60) : null, holo: g?.holo === true ? true : g?.holo === false ? false : null, reverseHolo: g?.reverseHolo === true ? true : null, firstEdition: g?.firstEdition === true ? true : g?.firstEdition === false ? false : null, shadowless: g?.shadowless === true ? true : null };
+  return { ...g, suspectFake: g?.suspectFake === true && Array.isArray(g?.fakeReasons) && g.fakeReasons.some((x: unknown) => typeof x === 'string' && x.trim().length > 0), fakeReasons: Array.isArray(g?.fakeReasons) ? g.fakeReasons.filter((x) => typeof x === 'string').slice(0, 5) : [], language: typeof g?.language === 'string' ? g.language.trim().slice(0, 30) : null, printedName: typeof g?.printedName === 'string' ? g.printedName.trim().slice(0, 60) : null, holo: g?.holo === true ? true : g?.holo === false ? false : null, reverseHolo: g?.reverseHolo === true ? true : null, firstEdition: g?.firstEdition === true ? true : g?.firstEdition === false ? false : null, shadowless: g?.shadowless === true ? true : null };
 }
 
 export type AuthVerdict = 'no_flags' | 'some_flags' | 'likely_fake' | 'cannot_tell';
@@ -223,7 +232,11 @@ export async function checkAuthenticity(photo: PhotoData, hint?: string): Promis
   const small = await shrinkPhoto(photo, 1400, 0.85);
   const r = (await post<{ result: AuthRead }>('/api/vision', { task: 'authenticity', images: [img(small)], hint })).result;
   const ok: AuthVerdict[] = ['no_flags', 'some_flags', 'likely_fake', 'cannot_tell'];
-  return { ...r, verdict: ok.includes(r?.verdict) ? r.verdict : 'cannot_tell', flags: Array.isArray(r?.flags) ? r.flags.slice(0, 8) : [], looksGood: Array.isArray(r?.looksGood) ? r.looksGood.slice(0, 8) : [], cannotJudge: Array.isArray(r?.cannotJudge) ? r.cannotJudge.slice(0, 6) : [] };
+  const raw: AuthVerdict = ok.includes(r?.verdict) ? r.verdict : 'cannot_tell';
+  const nFlags = Array.isArray(r?.flags) ? r.flags.length : 0;
+  // Calling a card fake is serious: it needs a confident read and a named problem, otherwise it is shown as "some red flags".
+  const verdict: AuthVerdict = raw === 'likely_fake' && ((r?.confidence ?? 0) < 0.75 || nFlags === 0) ? 'some_flags' : raw;
+  return { ...r, verdict, flags: Array.isArray(r?.flags) ? r.flags.slice(0, 8) : [], looksGood: Array.isArray(r?.looksGood) ? r.looksGood.slice(0, 8) : [], cannotJudge: Array.isArray(r?.cannotJudge) ? r.cannotJudge.slice(0, 6) : [] };
 }
 
 export type BinderSlot = {
@@ -274,9 +287,9 @@ export async function lookupForeignCard(g: CardGuess): Promise<ForeignCard[]> {
 
 export type Trends = { available: boolean; day1?: number | null; day7?: number | null; day30?: number | null; changePct?: number | null; usdMarket?: number | null; source?: string; updated?: string | null };
 /** 1 / 7 / 30 day trend from the overnight sync. Never throws: no data just means the panel stays hidden. */
-export async function fetchTrends(name: string, number: string, setName: string): Promise<Trends> {
+export async function fetchTrends(name: string, number: string, setName: string, total?: string | number | null): Promise<Trends> {
   try {
-    return await call<Trends>(`/api/trends?name=${encodeURIComponent(name)}&number=${encodeURIComponent(number)}&set=${encodeURIComponent(setName)}`);
+    return await call<Trends>(`/api/trends?name=${encodeURIComponent(name)}&number=${encodeURIComponent(number)}&set=${encodeURIComponent(setName)}&total=${encodeURIComponent(String(total ?? ''))}`);
   } catch {
     return { available: false };
   }

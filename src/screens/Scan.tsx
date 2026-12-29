@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { colors, radius } from '../theme';
 import { Btn, Chip, Empty, GradientTitle, Loading, PageHead, PhotoSlot, Panel, Screen, usePhoto } from '../ui';
 import { formatDate, formatMoney, matchCards } from '../api';
-import { identifyCard, identifySealed, searchSealed, CardGuess, SealedGuess, SealedItem } from '../server';
+import { identifyCard, identifyCardFast, identifySealed, searchSealed, CardGuess, SealedGuess, SealedItem } from '../server';
 import { Card, Condition } from '../types';
 import { useBox } from '../shoeboxStore';
 import { BoxItem, addItem, itemId, rate } from '../shoebox';
@@ -13,13 +13,18 @@ import { checkOffer } from '../offer';
 import { ebaySoldUrl } from '../fallback';
 import { Linking } from 'react-native';
 import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, ForeignMatch, TrendsPanel, Gauge, HistoryPanel, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
-import { isEnglishCard, mergeCandidates, variantFromGuess, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
+import { catalogConfirms, fastAccepted, isEnglishCard, mergeCandidates, variantFromGuess, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
 import { imageSignature, photoSignature } from '../shrink';
 import { readCardLocally } from '../ocr';
 import { setHandoff } from '../gradeHandoff';
 import { cardSummaryText, shareText } from '../share';
 import { notify } from '../ui';
 import { CardRow } from './CardDetail';
+import QuickScan from '../QuickScan';
+
+// The full-screen scanner opens by itself the first time the Scan tab is shown after the page loads.
+let scannerAutoOpened = false;
+const cameraPossible = () => Platform.OS === 'web' && typeof navigator !== 'undefined' && !!(navigator as any).mediaDevices?.getUserMedia;
 
 function PhotoBox({ photo, emptyTitle, emptyText }: { photo: ReturnType<typeof usePhoto>; emptyTitle: string; emptyText: string }) {
   return (
@@ -91,6 +96,22 @@ export default function Scan() {
   const [typedName, setTypedName] = useState('');
   const [typedNum, setTypedNum] = useState('');
   const [localRead, setLocalRead] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!scannerAutoOpened && cameraPossible()) {
+      scannerAutoOpened = true;
+      setScannerOpen(true);
+    }
+  }, []);
+
+  /** A card tapped in the scanner's review list opens the full price sheet below. */
+  const openFromScanner = (c: Card) => {
+    resetResult();
+    photo.clear();
+    setGuess({ name: c.name, number: c.number, setName: c.set.name, confidence: 1 });
+    setMatches([c]);
+  };
 
   const resetResult = () => {
     setError('');
@@ -135,10 +156,27 @@ export default function Scan() {
         setLocalRead(true);
         return;
       }
-      setNote('Asking the AI to read the card…');
-      const g1 = await identifyCard(photo.photo);
-      setGuess(g1);
+      // Quick read first: a small 600 px photo, and the AI returns only name, number and rarity.
+      setNote('Reading the card…');
+      try {
+        const fast = await identifyCardFast(photo.photo);
+        if (fast.cardName && fast.cardNumber) {
+          const fm = await matchCards(fast.cardName, fast.cardNumber, null, fast.rarity);
+          if (fastAccepted(fast, fm)) {
+            setGuess({ name: fast.cardName, number: fast.cardNumber, rarity: fast.rarity ?? undefined, confidence: 0.9, notes: 'Quick read' });
+            setMatches(fm);
+            return;
+          }
+        }
+      } catch {
+        // the quick read failed or found nothing sure: fall through to the full read below
+      }
+      setNote('Looking closer…');
+      let g1 = await identifyCard(photo.photo);
       let m1: Card[] = g1.name ? await matchCards(g1.name, g1.number, g1.setName) : [];
+      // The catalog has a card with this exact name, number and set total: it is real, so drop a "fake" guess.
+      if (g1.suspectFake && catalogConfirms(g1, m1)) g1 = { ...g1, suspectFake: false, fakeReasons: [] };
+      setGuess(g1);
       // Unsure? Read the small print a second time. Only trust the card if both reads agree.
       const unsure = !!g1.name && !g1.suspectFake && ((g1.confidence ?? 0) < 0.85 || m1.length === 0);
       if (unsure) {
@@ -239,6 +277,8 @@ export default function Scan() {
   return (
     <Screen>
       <GradientTitle size={34}>Scan a card, get its price</GradientTitle>
+      {cameraPossible() ? <Btn kind="gold" icon="scan-outline" label="Open the full-screen scanner" onPress={() => setScannerOpen(true)} /> : null}
+      <QuickScan visible={scannerOpen} onClose={() => setScannerOpen(false)} onOpenCard={openFromScanner} />
       <Frame uri={photo.uri} onPress={photo.choose} />
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <View style={{ flex: 1 }}><Btn kind="gold" label="Take photo" icon="camera-outline" onPress={photo.shoot} /></View>
@@ -274,7 +314,7 @@ export default function Scan() {
         </Panel>
       ) : null}
       {localRead && card ? <Text style={{ color: colors.green, fontSize: 13 }}>Read on your device. No AI scan was used.</Text> : null}
-      {card && !busy && isEnglishCard(guess?.language) ? <TrendsPanel name={card.name} number={card.number} setName={card.set.name} /> : null}
+      {card && !busy && isEnglishCard(guess?.language) ? <TrendsPanel name={card.name} number={card.number} setName={card.set.name} total={card.set.printedTotal} /> : null}
       {guess?.name && !busy && !isEnglishCard(guess.language) && !localRead ? <ForeignMatch guess={guess} /> : null}
       {pick ? (
         <Panel style={{ gap: 10, borderWidth: 1, borderColor: colors.amber }}>

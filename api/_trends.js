@@ -1,6 +1,8 @@
 // /api/trends?name=Charizard&number=4&set=Base : price trends (1 day, 7 day, 30 day) from the overnight sync table.
 // Needs SUPABASE_URL and SUPABASE_SERVICE_KEY in Vercel. Without them it answers { available:false } and the app hides the panel.
 const { send } = require('./_util');
+const { extractPricing } = require('../scripts/sync/lib');
+const { filterBrief, rank } = require('./_tcgdexLib');
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const stripZeros = (s) => String(s || '').replace(/^0+(?=\d)/, '');
@@ -40,32 +42,91 @@ function shape(p) {
   };
 }
 
+async function tcgdexJson(url, ms = 8000) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error(`TCGdex HTTP ${r.status}`);
+    return await r.json();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** Reads the trend straight from TCGdex when the overnight sync has not stored this card yet. */
+async function liveFromTcgdex(name, number, setName, total, getJson = tcgdexJson) {
+  const base = 'https://api.tcgdex.net/v2/en';
+  const brief = await getJson(`${base}/cards?name=${encodeURIComponent(name)}`);
+  const picks = filterBrief(brief, number, 5);
+  const details = [];
+  for (const c of picks) {
+    try {
+      details.push(await getJson(`${base}/cards/${encodeURIComponent(c.id)}`));
+    } catch {
+      // skip one that fails
+    }
+  }
+  const ordered = rank(details, number, total, 'en').map((n) => details.find((d) => d.id === n.id));
+  const want = norm(setName);
+  const bySet = want ? ordered.find((d) => d && d.set && (norm(d.set.name) === want || norm(d.set.name).includes(want) || want.includes(norm(d.set.name)))) : null;
+  for (const d of [bySet, ...ordered]) {
+    if (!d) continue;
+    const out = shape({ ...extractPricing(d), synced_at: new Date().toISOString() });
+    if (out.available) return { ...out, live: true };
+  }
+  return null;
+}
+
 module.exports = async (req, res) => {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_KEY;
-  if (!url || !key) return send(res, 200, { available: false, reason: 'notConfigured' });
   const q = req.query || {};
   const name = String(q.name || '').replace(/[%*,()\r\n]/g, ' ').trim().slice(0, 60);
   const number = stripZeros(String(q.number || '').split('/')[0].replace(/[^A-Za-z0-9-]/g, '').slice(0, 10));
   const setName = String(q.set || '').slice(0, 80);
+  const total = String(q.total || '').replace(/\D/g, '').slice(0, 4);
   if (!name || !number) return send(res, 400, { error: 'Needs name and number.' });
-  const headers = { apikey: key, Authorization: `Bearer ${key}` };
-  const get = async (path) => {
-    const r = await fetch(`${url.replace(/\/+$/, '')}/rest/v1/${path}`, { headers });
-    if (!r.ok) throw new Error(`db ${r.status}`);
-    return r.json();
-  };
-  try {
-    const cards = await get(`sync_cards?select=id,set_name,local_id&name=ilike.${encodeURIComponent(name)}&local_id=in.(${encodeURIComponent(number)},${encodeURIComponent(number.padStart(3, '0'))})&limit=20`);
-    const row = pickBySet(cards, setName);
-    if (!row) return send(res, 200, { available: false, reason: 'noMatch' });
-    const prices = await get(`card_prices?select=*&card_id=eq.${encodeURIComponent(row.id)}&limit=1`);
-    if (!prices.length) return send(res, 200, { available: false, reason: 'noPrices' });
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
-    return send(res, 200, shape(prices[0]));
-  } catch (e) {
-    return send(res, 200, { available: false, reason: 'error' });
+  const cache = () => res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+
+  // 1) the stored copy from the overnight sync (fast)
+  if (url && key) {
+    const headers = String(key).startsWith('eyJ') ? { apikey: key, Authorization: `Bearer ${key}` } : { apikey: key };
+    const get = async (path) => {
+      const r = await fetch(`${url.replace(/\/+$/, '')}/rest/v1/${path}`, { headers });
+      if (!r.ok) throw new Error(`db ${r.status}`);
+      return r.json();
+    };
+    try {
+      const cards = await get(`sync_cards?select=id,set_name,local_id&name=ilike.${encodeURIComponent(name)}&local_id=in.(${encodeURIComponent(number)},${encodeURIComponent(number.padStart(3, '0'))})&limit=20`);
+      const row = pickBySet(cards, setName);
+      if (row) {
+        const prices = await get(`card_prices?select=*&card_id=eq.${encodeURIComponent(row.id)}&limit=1`);
+        if (prices.length) {
+          const out = shape(prices[0]);
+          if (out.available) {
+            cache();
+            return send(res, 200, out);
+          }
+        }
+      }
+    } catch {
+      // fall through to the live lookup
+    }
   }
+
+  // 2) not stored yet: ask TCGdex directly
+  try {
+    const live = await liveFromTcgdex(name, number, setName, total);
+    if (live) {
+      cache();
+      return send(res, 200, live);
+    }
+  } catch {
+    // TCGdex is down or slow
+  }
+  return send(res, 200, { available: false, reason: 'noData' });
 };
 module.exports.pickBySet = pickBySet;
+module.exports.liveFromTcgdex = liveFromTcgdex;
 module.exports.shape = shape;

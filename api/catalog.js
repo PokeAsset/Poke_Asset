@@ -23,7 +23,9 @@ module.exports = async (req, res) => {
       if (r.ok) {
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
-        res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=3600');
+        // a lookup of one specific card (by number) is kept for 24 hours; anything else for 15 minutes
+        const specific = /number:/.test(String(q.q || ''));
+        res.setHeader('Cache-Control', specific ? 'public, s-maxage=86400, stale-while-revalidate=604800' : 'public, s-maxage=900, stale-while-revalidate=3600');
         return res.end(text);
       }
       lastErr = `The card catalog answered with an error (${r.status}).`;

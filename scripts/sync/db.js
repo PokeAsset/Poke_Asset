@@ -2,8 +2,12 @@
 'use strict';
 
 function makeDb(url, key, fetchImpl = fetch) {
+  url = String(url).trim().replace(/^(?!https?:\/\/)/i, 'https://').replace(/\/rest\/v1\/?$/i, '');
+  key = String(key).trim();
   const base = String(url).replace(/\/+$/, '') + '/rest/v1';
-  const headers = (extra) => ({ apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...extra });
+  // New-style sb_secret_ keys go in the apikey header only; old-style keys (start with eyJ) also go in Authorization.
+  const auth = String(key).startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {};
+  const headers = (extra) => ({ apikey: key, ...auth, 'Content-Type': 'application/json', ...extra });
   async function req(method, path, body, prefer) {
     const r = await fetchImpl(base + path, { method, headers: headers(prefer ? { Prefer: prefer } : {}), body: body === undefined ? undefined : JSON.stringify(body) });
     if (!r.ok) {

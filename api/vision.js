@@ -1,7 +1,29 @@
 const { limited, send, readBody, gemini } = require('./_util');
 const quota = require('./_quota');
 
+// Strict answer shape for the quick read. The model can only return these three fields.
+const FAST_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    cardName: { type: 'STRING', nullable: true },
+    cardNumber: { type: 'STRING', nullable: true },
+    rarity: { type: 'STRING', nullable: true },
+  },
+  required: ['cardName', 'cardNumber', 'rarity'],
+  propertyOrdering: ['cardName', 'cardNumber', 'rarity'],
+};
+const cleanFast = (o) => {
+  const f = (v, n) => (typeof v === 'string' && v.trim() && !/^(null|n\/a|unknown|none)$/i.test(v.trim()) ? v.trim().slice(0, n) : null);
+  return { cardName: f(o && o.cardName, 60), cardNumber: f(o && o.cardNumber, 12), rarity: f(o && o.rarity, 40) };
+};
+
 const PROMPTS = {
+  cardFast:
+    'Read this Pokémon card photo. Return JSON with exactly three fields. ' +
+    'cardName: the card name as printed in English (include ex, V, VMAX, VSTAR if printed), else null. ' +
+    'cardNumber: the collector number before the slash, like "25" for 025/165 (keep letters like TG05 or SWSH123), else null. ' +
+    'rarity: the printed rarity word or symbol meaning (Common, Uncommon, Rare, Holo Rare, Ultra Rare...) else null. ' +
+    'Use only what is printed and clearly readable. Never guess: null is better than a wrong answer.',
   card: [
     'You are a data-extraction tool for Pokémon trading card photos. You do not chat. You output ONE JSON object and nothing else.',
     'READ ONLY WHAT IS PRINTED. Never fill a field from memory, from what the artwork "looks like", or from what a card "should" be. If a field is not clearly readable, use null. A null is always better than a guess.',
@@ -20,7 +42,7 @@ const PROMPTS = {
     '"printedName": the card name exactly as printed, in its own language and script (for example リザードン), or null if it is already English or unreadable.',
     '"confidence": 0 to 1, how sure you are of name and number together. Use under 0.6 if either was partly hidden, blurry or covered by glare.',
     '"notes": one short sentence: what limited you (glare, sleeve, angle) or the printed non-English name.',
-    '"suspectFake": true only when the card is clearly counterfeit or fan-made: the name does not match the artwork (a Charizard picture named Caterpie), HP, type or attacks are impossible for that Pokémon, HP is above 380, or the text is misspelled or invented. "fakeReasons": plain-words list of those reasons, else []. For a fake, still return the printed name and the other fields.',
+    '"suspectFake": true ONLY when you are certain the card is counterfeit or fan-made because of a clear CONTENT error: the printed name belongs to a different Pokémon than the artwork (a Charizard picture named Caterpie), the type or attacks are impossible for that Pokémon, HP is above 380, or the text has invented words or misspellings you can read clearly. A real card must NEVER be flagged. These are NOT reasons: glare, blur, sleeves, angle, poor lighting, worn or damaged cards, an unusual or full-art or alternate-art picture, holo patterns, a non-English card, a Pokémon name you do not recognise (new Pokémon and new card types like ex, V, VMAX, Tera, Mega, Radiant and Trainer cards are real), a number or set you do not remember, or anything you are unsure about. When in doubt use false. "fakeReasons": plain-words list of the specific errors, else []. If suspectFake is true the list must not be empty. For a fake, still return the printed name and the other fields.',
     'If the image is not a Pokémon card or nothing is readable, return {"name": null, "setName": null, "number": null, "printedTotal": null, "rarity": null, "holo": null, "reverseHolo": null, "firstEdition": null, "shadowless": null, "language": null, "confidence": 0, "notes": "why", "suspectFake": false, "fakeReasons": []}.',
     'Return valid JSON only: no markdown, no code fence, no text before or after.',
   ].join(' '),
@@ -34,16 +56,15 @@ const PROMPTS = {
     'Never guess a number you cannot read: use null. If it is not a Pokémon card, return {"name": null, "confidence": 0, "notes": "why", "suspectFake": false}.',
   authenticity:
     'You screen photos of Pokémon cards for signs of a counterfeit. You are NOT an authenticator: one phone photo cannot prove a card is real or fake, ' +
-    'so be conservative and never say a card is definitely real. But a clear content error (see the content checks) IS decisive: then use "likely_fake" and name it first in flags. ' +
-    'CONTENT CHECKS (these alone can prove a card is fake, so do them first): (1) the name printed on the card must match the Pokémon in the artwork (e.g. the name Caterpie on a picture of Charizard is a fake); (2) the HP, type symbol and attacks must make sense for that Pokémon (a Pokémon whose type symbol, evolution stage or HP is impossible for it, or HP above 380, is fake); (3) invented card names, made-up mechanics or rules, or a stage or BASIC label that does not fit; (4) misspellings or wrong words in the name, attacks or rules text (e.g. Pocket Monster in place of Pokémon); (5) a collector number or set total that cannot exist. ' +
-    'Look at: font weight, spacing and spelling of the printed text; ' +
-    'holo pattern and foil (is the sheen the right pattern for that card type, or a flat rainbow glaze); color saturation and print sharpness (blurry, pixelated or washed-out printing); ' +
-    'borders and centering; the set symbol, collector number format and copyright line matching the set; energy symbols and attack icons; ' +
-    'and any typos or odd wording. If the BACK is visible, check the blue color and border. Glare, sleeves, angle and low resolution limit what you can judge, so list those in cannotJudge. ' +
-    'Return JSON: {"verdict": "no_flags" | "some_flags" | "likely_fake" | "cannot_tell", "confidence": number 0-1, ' +
+    'so be conservative and never say a card is definitely real. Most cards people photograph are REAL, so the default is "no_flags". Only raise a flag for something you can clearly see and point to. ' +
+    'A clear CONTENT error IS decisive: (1) the name printed on the card is a different Pokémon than the artwork (e.g. Caterpie on a picture of Charizard); (2) the type symbol, evolution stage or attacks are impossible for that Pokémon, or HP is above 380; (3) invented card names, made-up mechanics, or wrong words you can read clearly (e.g. Pocket Monster in place of Pokémon); (4) a collector number or set total that cannot exist. Do these first. ' +
+    'PHOTO-QUALITY CUES ARE WEAK: font weight, holo pattern, color saturation, print sharpness, borders and centering all change with phone cameras, lighting, glare, sleeves, angle and low resolution. Never use them alone to say likely_fake. Mention them as flags only if they are extreme AND you can see the card clearly, and then use "some_flags" at most. Put limits of the photo in cannotJudge, not in flags. ' +
+    'Real cards often look unusual. Do NOT flag: full-art, alternate-art, textured, gold, rainbow, promo, Japanese or other-language cards, new card types (ex, V, VMAX, VSTAR, Tera, Mega, Radiant, Trainer, Energy), cards with wear, whitening, scratches or ink marks, or Pokémon you do not recognise. A card you do not recognise is not a fake. ' +
+    'If the BACK is visible, check the blue color and border, but only flag a clearly wrong back. ' +
+    'Return JSON: {"verdict": "no_flags" | "some_flags" | "likely_fake" | "cannot_tell", "confidence": number 0-1 (how sure you are of the verdict), ' +
     '"flags": [string] (specific things that look wrong, in plain words), "looksGood": [string] (things that look normal), ' +
     '"cannotJudge": [string], "summary": string (two plain sentences)}. ' +
-    'Use "likely_fake" only when you can point to clear problems. Use "cannot_tell" when the photo is too poor. Use "no_flags" only when you saw nothing wrong in a clear photo.',
+    'Use "likely_fake" only for a clear content error (or several clear problems at once) and a clear photo, and name it first in flags. Use "some_flags" for minor or uncertain concerns. Use "cannot_tell" when the photo is too poor. Use "no_flags" when you saw nothing clearly wrong.',
   binder:
     'The photo shows one binder page (usually 3 by 3 pockets, sometimes fewer) of Pokémon cards, possibly in sleeves and at an angle. ' +
     'The photo may be turned sideways. List each card you can identify, in reading order (left to right, top to bottom). ' +
@@ -92,7 +113,7 @@ const memoSet = (k, v) => {
   if (memo.size > 300) memo.delete(memo.keys().next().value);
   memo.set(k, { t: Date.now(), v });
 };
-const CACHEABLE = new Set(['card', 'card2', 'authenticity']);
+const CACHEABLE = new Set(['card', 'card2', 'cardFast', 'authenticity']);
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
@@ -117,13 +138,15 @@ module.exports = async (req, res) => {
   try {
     const parts = [{ text: PROMPTS[task] + (hint && task === 'authenticity' ? ` The seller says this card is: ${hint}. Check that what you see matches it.` : '') }];
     images.forEach((im) => parts.push({ inline_data: { mime_type: im.mime || 'image/jpeg', data: im.data } }));
-    const text = await gemini({ parts, json: true });
+    const isFast = task === 'cardFast';
+    const text = await gemini({ parts, json: true, ...(isFast ? { fast: true, schema: FAST_SCHEMA } : {}) });
     let parsed;
     try {
       parsed = JSON.parse(text);
     } catch {
       return send(res, 502, { error: 'The vision service returned something unreadable. Try again.' });
     }
+    if (isFast) parsed = cleanFast(parsed);
     if (mk) memoSet(mk, parsed);
     return send(res, 200, { ok: true, result: parsed });
   } catch (e) {

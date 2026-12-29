@@ -39,6 +39,32 @@ export async function shrinkPhoto(p: PhotoData, edge = 1000, quality = 0.8): Pro
   }
 }
 
+/**
+ * The quick-scan photo: at most `width` pixels wide, re-saved as a JPEG at `quality`. Small enough to upload in a blink.
+ * Always re-saves, so a big camera photo never goes out as is. Returns the original if this is not the web or it fails.
+ */
+export async function shrinkToWidth(p: PhotoData, width = 600, quality = 0.75): Promise<PhotoData> {
+  if (!canWeb()) return p;
+  try {
+    const src = p.uri.startsWith('data:') || p.uri.startsWith('blob:') ? p.uri : `data:${p.mime};base64,${p.base64}`;
+    const image = await load(src);
+    const scale = Math.min(1, width / image.naturalWidth);
+    const w = Math.max(1, Math.round(image.naturalWidth * scale));
+    const h = Math.max(1, Math.round(image.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return p;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, 0, 0, w, h);
+    const b64 = canvas.toDataURL('image/jpeg', quality).split(',')[1];
+    return b64 ? { uri: p.uri, base64: b64, mime: 'image/jpeg' } : p;
+  } catch {
+    return p;
+  }
+}
+
 /** 6x8 grid of average colors for a picture, or null when it cannot be read (not the web, or the image host blocks it). */
 async function signature(src: string): Promise<number[] | null> {
   if (!canWeb()) return null;

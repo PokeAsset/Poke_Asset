@@ -87,25 +87,36 @@ const genConfig = () => {
 };
 
 /** Calls Gemini's generateContent. Returns the text of the first candidate. */
-async function gemini({ system, parts, json }) {
+async function gemini({ system, parts, json, fast, schema }) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) {
     const e = new Error('GEMINI_API_KEY is not set on the server.');
     e.code = 'not_configured';
     throw e;
   }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL()}:generateContent`;
-  const body = {
-    contents: [{ role: 'user', parts }],
-    generationConfig: { ...genConfig(), ...(json ? { responseMimeType: 'application/json' } : {}) },
+  // fast = the quick card read: a small model if GEMINI_FAST_MODEL is set, no extra thinking, short strict JSON answer.
+  const model = (fast && process.env.GEMINI_FAST_MODEL) || GEMINI_MODEL();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const cfg = fast ? { temperature: 0, maxOutputTokens: 120 } : genConfig();
+  if (fast) cfg.thinkingConfig = { thinkingLevel: process.env.GEMINI_FAST_THINKING || 'minimal' };
+  if (json) cfg.responseMimeType = 'application/json';
+  if (schema) cfg.responseSchema = schema;
+  const send1 = async (config) => {
+    const body = { contents: [{ role: 'user', parts }], generationConfig: config };
+    if (system) body.systemInstruction = { parts: [{ text: system }] };
+    const r = await fetchTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body),
+    }, fast ? 20000 : 40000);
+    return { r, data: await r.json().catch(() => ({})) };
   };
-  if (system) body.systemInstruction = { parts: [{ text: system }] };
-  const r = await fetchTimeout(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify(body),
-  }, 40000);
-  const data = await r.json().catch(() => ({}));
+  let { r, data } = await send1(cfg);
+  // Some models reject the thinking setting. Try once more without it instead of failing the scan.
+  if (!r.ok && fast && r.status === 400 && cfg.thinkingConfig) {
+    const { thinkingConfig, ...plain } = cfg;
+    ({ r, data } = await send1(plain));
+  }
   if (!r.ok) throw geminiError(r.status, data && data.error && data.error.message);
   const text = (((data.candidates || [])[0] || {}).content || {}).parts;
   return (text || []).map((p) => p.text || '').join('').trim();

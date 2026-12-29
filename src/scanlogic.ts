@@ -130,3 +130,50 @@ export function variantFromGuess(g: { holo?: boolean | null; reverseHolo?: boole
   if (g.holo === false && g.reverseHolo !== true && has('normal')) return 'normal';
   return undefined;
 }
+
+/**
+ * True when a real catalog card has the same name, collector number and set total as what was read.
+ * A counterfeit that copies all three is very rare, so this overrides a "fake" guess from the photo reader.
+ */
+export function catalogConfirms(g: { name?: string | null; number?: string | null; printedTotal?: string | null }, cards: { name: string; number: string; set: { printedTotal?: number | string | null } }[]): boolean {
+  const norm = (x: unknown) => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const num = (x: unknown) => String(x ?? '').split('/')[0].replace(/^0+(?=\d)/, '').toLowerCase();
+  if (!g.name || !g.number) return false;
+  return cards.some((c) => norm(c.name) === norm(g.name) && num(c.number) === num(g.number) && (!g.printedTotal || !c.set.printedTotal || String(c.set.printedTotal).replace(/\D/g, '').replace(/^0+/, '') === String(g.printedTotal).replace(/\D/g, '').replace(/^0+/, '')));
+}
+
+/**
+ * Decides whether the quick read (name, number, rarity) found the right catalog card.
+ * Accepts only when the best catalog match has the same collector number and a matching name.
+ * Anything else goes on to the slower full read, which also checks language and fakes.
+ */
+export function fastAccepted(read: { cardName?: string | null; cardNumber?: string | null }, cards: { name: string; number: string }[]): boolean {
+  const norm = (x: unknown) => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const num = (x: unknown) => String(x ?? '').split('/')[0].replace(/^0+(?=\d)/, '').toLowerCase();
+  if (!read.cardName || !read.cardNumber || !cards.length) return false;
+  const top = cards[0];
+  const a = norm(read.cardName);
+  const b = norm(top.name);
+  return num(top.number) === num(read.cardNumber) && !!a && !!b && (a === b || a.includes(b) || b.includes(a));
+}
+
+/**
+ * Where the on-screen guide frame sits inside the camera picture, in the picture's own pixels.
+ * The video fills the screen with "cover" scaling (edges cropped), so the screen position has to be mapped back.
+ */
+export function guideCrop(cw: number, ch: number, vw: number, vh: number, g: { x: number; y: number; w: number; h: number }): { sx: number; sy: number; sw: number; sh: number } {
+  const scale = Math.max(cw / vw, ch / vh);
+  const ox = (vw * scale - cw) / 2;
+  const oy = (vh * scale - ch) / 2;
+  const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+  const sx = clamp((g.x + ox) / scale, 0, vw - 1);
+  const sy = clamp((g.y + oy) / scale, 0, vh - 1);
+  const sw = clamp(g.w / scale, 1, vw - sx);
+  const sh = clamp(g.h / scale, 1, vh - sy);
+  return { sx: Math.round(sx), sy: Math.round(sy), sw: Math.round(sw), sh: Math.round(sh) };
+}
+
+/** Running total of the scanned cards' prices (cards with no price count as 0). */
+export function scanTotal(items: { price: number | null; qty?: number }[]): number {
+  return Math.round(items.reduce((s, i) => s + (i.price ?? 0) * (i.qty ?? 1), 0) * 100) / 100;
+}

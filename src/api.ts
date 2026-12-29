@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Card } from './types';
 
 const DIRECT = 'https://api.pokemontcg.io/v2';
@@ -291,19 +292,54 @@ export async function featuredCards(): Promise<Card[]> {
 /** Finds catalog cards for a name read from a photo, best match first. */
 const matchMemo = new Map<string, { t: number; v: Card[] }>();
 /** Same lookup asked again within an hour is answered from memory (instant, no network). */
-export async function matchCards(name: string, number?: string | null, setName?: string | null): Promise<Card[]> {
-  const k = `${name}|${number ?? ''}|${setName ?? ''}`.toLowerCase();
+const MATCH_TTL = 24 * 3600_000; // a looked-up card is reused for 24 hours
+const MATCH_KEY = 'pokeasset.matchcache.v1';
+type StoredMatches = Record<string, { t: number; v: Card[] }>;
+let stored: StoredMatches | null = null;
+async function loadStored(): Promise<StoredMatches> {
+  if (stored) return stored;
+  try {
+    const raw = await AsyncStorage.getItem(MATCH_KEY);
+    stored = raw ? (JSON.parse(raw) as StoredMatches) : {};
+  } catch {
+    stored = {};
+  }
+  return stored as StoredMatches;
+}
+async function saveStored(k: string, v: Card[]): Promise<void> {
+  try {
+    const all = await loadStored();
+    all[k] = { t: Date.now(), v: v.slice(0, 5) }; // the best few matches are enough
+    const keys = Object.keys(all);
+    if (keys.length > 120) {
+      keys.sort((a, b) => all[a].t - all[b].t).slice(0, keys.length - 120).forEach((x) => delete all[x]);
+    }
+    await AsyncStorage.setItem(MATCH_KEY, JSON.stringify(all));
+  } catch {
+    // storage full or blocked: the lookup still works, it just is not saved
+  }
+}
+
+/** Finds the catalog card(s) for a name + number. Repeat lookups within 24 hours are answered from the device, with no network call. */
+export async function matchCards(name: string, number?: string | null, setName?: string | null, rarity?: string | null): Promise<Card[]> {
+  const k = `${name}|${number ?? ''}|${setName ?? ''}|${rarity ?? ''}`.toLowerCase();
   const hit = matchMemo.get(k);
-  if (hit && Date.now() - hit.t < 3600_000) return hit.v;
-  const v = await matchCardsLive(name, number, setName);
+  if (hit && Date.now() - hit.t < MATCH_TTL) return hit.v;
+  const disk = (await loadStored())[k];
+  if (disk && Date.now() - disk.t < MATCH_TTL && disk.v.length) {
+    matchMemo.set(k, { t: disk.t, v: disk.v });
+    return disk.v;
+  }
+  const v = await matchCardsLive(name, number, setName, rarity);
   if (v.length) {
     if (matchMemo.size > 200) matchMemo.delete(matchMemo.keys().next().value as string);
     matchMemo.set(k, { t: Date.now(), v });
+    saveStored(k, v);
   }
   return v;
 }
 
-async function matchCardsLive(name: string, number?: string | null, setName?: string | null): Promise<Card[]> {
+async function matchCardsLive(name: string, number?: string | null, setName?: string | null, rarity?: string | null): Promise<Card[]> {
   const n = name.replace(/"/g, '').trim();
   if (!n) return [];
   const num = (number ?? '').split('/')[0].replace(/^0+/, '').replace(/[^A-Za-z0-9]/g, '');
@@ -314,10 +350,12 @@ async function matchCardsLive(name: string, number?: string | null, setName?: st
     const found = await query(q, 30).catch(() => [] as Card[]);
     if (found.length) {
       const want = (setName ?? '').toLowerCase();
+      const rar = (rarity ?? '').toLowerCase().trim();
       return found.sort((a, b) => {
         const score = (c: Card) =>
           (num && c.number.toLowerCase() === num.toLowerCase() ? 2 : 0) +
-          (want && c.set.name.toLowerCase().includes(want) ? 2 : 0);
+          (want && c.set.name.toLowerCase().includes(want) ? 2 : 0) +
+          (rar && (c.rarity ?? '').toLowerCase().includes(rar) ? 1 : 0);
         return score(b) - score(a);
       });
     }
