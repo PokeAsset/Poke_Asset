@@ -595,13 +595,15 @@ export function TrendsPanel({ name, number, setName, total }: { name: string; nu
           <View key={c.label} style={{ flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 8, alignItems: 'center' }}>
             <Text style={{ color: colors.muted, fontSize: 12 }}>{c.label} avg</Text>
             <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{c.v == null ? 'n/a' : `${sym}${c.v.toFixed(2)}`}</Text>
+            {c.label === '1 day' && t.day1Thin ? <Text style={{ color: colors.amber, fontSize: 11 }}>few sales</Text> : null}
           </View>
         ))}
       </View>
-      {t.usdMarket != null ? <Text style={{ color: colors.muted, fontSize: 12 }}>TCGplayer market price right now: ${t.usdMarket.toFixed(2)}</Text> : null}
+      {t.usdMarket != null ? <Text style={{ color: colors.text, fontSize: 13 }}>TCGplayer market price right now (US): <Text style={{ fontWeight: '800' }}>${t.usdMarket.toFixed(2)}</Text></Text> : null}
+      {t.day1Thin ? <Text style={{ color: colors.amber, fontSize: 12, lineHeight: 17 }}>The 1-day average is far from the 7-day one because it rests on only a few sales, so it is left off the line. It is not a real price drop.</Text> : null}
       <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>
         {usd
-          ? `Averages come from Cardmarket (Europe) and are converted to US dollars at about ${t.rate ? t.rate.toFixed(3) : ''} dollars per euro, so treat them as a guide. The line joins the 30-day, 7-day and 1-day averages until the app has saved enough nightly prices to draw a full line. The 1-day average rests on very few sales for rare cards, so it can jump around.`
+          ? `The line and averages come from Cardmarket, the European market, converted to US dollars at about ${t.rate ? t.rate.toFixed(3) : ''} dollars per euro. They show how that market is moving, not your US price: use the TCGplayer price above for that. The line joins the 30-day, 7-day and 1-day averages until the app has saved enough nightly US prices to draw a full line.`
           : 'These are European (Cardmarket) prices in euros. The dollar conversion is not available right now, so no chart is drawn.'}
       </Text>
     </View>

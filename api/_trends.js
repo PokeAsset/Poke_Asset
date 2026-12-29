@@ -20,6 +20,8 @@ function pct(a, b) {
   return Math.round(((a - b) / b) * 1000) / 10;
 }
 
+/** True when the 1-day average sits more than 30% away from the 7-day average. */
+const thin = (d1, d7) => typeof d1 === 'number' && typeof d7 === 'number' && d7 > 0 && Math.abs(d1 - d7) / d7 > 0.3;
 const r2 = (n) => (typeof n === 'number' ? Math.round(n * 100) / 100 : null);
 
 /**
@@ -42,6 +44,8 @@ function shape(p, rate = null) {
     usdMarket: p.tcgplayer_market ?? null,
     // 7-day against 30-day: the 1-day average rests on very few sales for rare cards and swings wildly
     changePct: pct(d7 ?? d1, d30),
+    // the 1-day average is flagged when it is far from the 7-day one: that means very few sales, not a real move
+    day1Thin: thin(d1, d7),
     currency: rate ? 'USD' : 'EUR',
     rate: rate || null,
     source: rate ? 'Cardmarket averages, converted from euros to US dollars' : 'Cardmarket (Europe, euros)',
@@ -67,7 +71,7 @@ function buildHistory(shaped, rows, now = Date.now()) {
   return [
     { date: iso(now - 15 * DAY), price: shaped.day30 },
     { date: iso(now - 4 * DAY), price: shaped.day7 },
-    { date: iso(now), price: shaped.day1 },
+    { date: iso(now), price: shaped.day1Thin ? null : shaped.day1 },
   ].filter((x) => typeof x.price === 'number');
 }
 
