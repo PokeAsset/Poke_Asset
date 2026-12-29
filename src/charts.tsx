@@ -29,10 +29,14 @@ export function MarketChart({
   series,
   note,
   height = 200,
+  hideRanges = false,
+  rangeLabel,
 }: {
   series: LineSeries[];
   note?: string;
   height?: number;
+  hideRanges?: boolean;
+  rangeLabel?: string;
 }) {
   const usable = series.filter((s) => s.points.length >= 2);
   const [pick, setPick] = useState(0);
@@ -118,7 +122,7 @@ export function MarketChart({
         <Text style={{ color: tone, fontSize: 15, fontWeight: '600', marginTop: 2 }}>
           {up ? '▲' : '▼'} {formatSigned(change)} ({formatPct(pct)}){' '}
           <Text style={{ color: colors.muted, fontWeight: '400' }}>
-            {hIdx != null ? longDate(times[hIdx]) : range === 'ALL' ? 'all time' : `past ${range}`}
+            {hIdx != null ? longDate(times[hIdx]) : rangeLabel ?? (range === 'ALL' ? 'all time' : `past ${range}`)}
           </Text>
         </Text>
       </View>
@@ -217,7 +221,7 @@ export function MarketChart({
         ) : null}
       </View>
 
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', display: hideRanges ? 'none' : 'flex' }}>
         {RANGES.map((r) => {
           const on = r.label === range;
           return (

@@ -54,6 +54,22 @@ function shape(p, rate = null) {
   };
 }
 
+/**
+ * Puts every number on one footing. Cardmarket averages are European prices and sit away from the US TCGplayer price,
+ * so they are rescaled: today's level is the TCGplayer market price (the one the app shows) and the 1, 7 and 30 day
+ * levels keep Cardmarket's movement relative to its own current price. Without a US price they stay as converted.
+ */
+function align(out, anchor) {
+  if (!out || out.currency !== 'USD' || !(anchor > 0)) return out;
+  const ref = out.trend ?? (out.day1Thin ? null : out.day1) ?? out.day7;
+  if (!(ref > 0)) return { ...out, usdMarket: anchor };
+  const k = anchor / ref;
+  const sc = (v) => (typeof v === 'number' ? r2(v * k) : null);
+  const o = { ...out, day1: sc(out.day1), day7: sc(out.day7), day30: sc(out.day30), trend: sc(out.trend), usdMarket: r2(anchor), scaled: true, source: 'Cardmarket movement applied to the TCGplayer price' };
+  o.changePct = pct(o.day7 ?? o.day1, o.day30);
+  return o;
+}
+
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 /**
@@ -71,7 +87,7 @@ function buildHistory(shaped, rows, now = Date.now()) {
   return [
     { date: iso(now - 15 * DAY), price: shaped.day30 },
     { date: iso(now - 4 * DAY), price: shaped.day7 },
-    { date: iso(now), price: shaped.day1Thin ? null : shaped.day1 },
+    { date: iso(now), price: shaped.usdMarket ?? (shaped.day1Thin ? null : shaped.day1) },
   ].filter((x) => typeof x.price === 'number');
 }
 
@@ -144,6 +160,13 @@ module.exports = async (req, res) => {
   if (!name || !number) return send(res, 400, { error: 'Needs name and number.' });
   const cache = () => res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
   const rate = await usdPerEur();
+  const askPrice = Number(String(q.price || '').replace(/[^0-9.]/g, ''));
+  const anchorOf = (o) => (askPrice > 0 && askPrice < 1e7 ? askPrice : o.usdMarket);
+  const finish = (o, hist) => {
+    const a = align(o, anchorOf(o));
+    const real = new Set((hist || []).filter((r) => r && typeof r.tcgplayer_market === 'number').map((r) => String(r.captured_at).slice(0, 10))).size >= 2;
+    return { ...a, realHistory: real, history: buildHistory(a, hist) };
+  };
 
   // 1) the stored copy from the overnight sync (fast)
   if (url && key) {
@@ -163,7 +186,7 @@ module.exports = async (req, res) => {
           if (out.available) {
             const hist = await get(`price_history?select=captured_at,tcgplayer_market&card_id=eq.${encodeURIComponent(row.id)}&order=captured_at.asc&limit=400`).catch(() => []);
             cache();
-            return send(res, 200, { ...out, history: buildHistory(out, hist) });
+            return send(res, 200, finish(out, hist));
           }
         }
       }
@@ -177,7 +200,7 @@ module.exports = async (req, res) => {
     const live = await liveFromTcgdex(name, number, setName, total, tcgdexJson, rate);
     if (live) {
       cache();
-      return send(res, 200, live);
+      return send(res, 200, finish(live, []));
     }
   } catch {
     // TCGdex is down or slow
@@ -189,3 +212,4 @@ module.exports.liveFromTcgdex = liveFromTcgdex;
 module.exports.buildHistory = buildHistory;
 module.exports.usdPerEur = usdPerEur;
 module.exports.shape = shape;
+module.exports.align = align;

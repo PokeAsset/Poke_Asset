@@ -559,51 +559,81 @@ export function ForeignMatch({ guess }: { guess: CardGuess }) {
   );
 }
 
-/** Market chart in US dollars: a line chart with range buttons, plus the 1-day, 7-day and 30-day averages. Shows nothing when there is no data. */
-export function TrendsPanel({ name, number, setName, total }: { name: string; number: string; setName: string; total?: string | number | null }) {
+/** Market chart in US dollars with three views only: 1 day, 7 days, 30 days. Every number is tied to the TCGplayer price the app shows. */
+export function TrendsPanel({ name, number, setName, total, price }: { name: string; number: string; setName: string; total?: string | number | null; price?: number | null }) {
   const [t, setT] = useState<Trends | null>(null);
+  const [view, setView] = useState<'1D' | '7D' | '30D'>('7D');
   useEffect(() => {
     let live = true;
     setT(null);
-    fetchTrends(name, number, setName, total).then((r) => live && setT(r));
+    fetchTrends(name, number, setName, total, price).then((r) => live && setT(r));
     return () => {
       live = false;
     };
-  }, [name, number, setName, total]);
+  }, [name, number, setName, total, price]);
   if (!t || !t.available || (t.day1 == null && t.day7 == null && t.day30 == null)) return null;
   const usd = t.currency === 'USD';
   const sym = usd ? '$' : '€';
-  const chips: { label: string; v: number | null | undefined }[] = [
-    { label: '1 day', v: t.day1 },
+  const now = t.usdMarket ?? null;
+  const DAY = 86400000;
+  const day = (back: number) => new Date(Date.now() - back * DAY).toISOString().slice(0, 10);
+  const days = view === '1D' ? 1 : view === '7D' ? 7 : 30;
+  // real nightly readings when the sync has saved enough of them for this window, otherwise the three averages
+  let pts: { date: string; price: number }[] = [];
+  const real = (t.realHistory ? t.history ?? [] : []).filter((p) => p.date >= day(days));
+  if (real.length >= 2) pts = real;
+  else if (usd && now != null) {
+    const raw: { date: string; price: number | null | undefined }[] =
+      view === '1D'
+        ? [{ date: day(1), price: t.day1Thin ? null : t.day1 }]
+        : view === '7D'
+          ? [{ date: day(7), price: t.day7 }, { date: day(1), price: t.day1Thin ? null : t.day1 }]
+          : [{ date: day(30), price: t.day30 }, { date: day(7), price: t.day7 }, { date: day(1), price: t.day1Thin ? null : t.day1 }];
+    pts = [...raw.filter((p): p is { date: string; price: number } => typeof p.price === 'number'), { date: day(0), price: now }];
+  }
+  const change = pts.length >= 2 ? Math.round(((pts[pts.length - 1].price - pts[0].price) / pts[0].price) * 1000) / 10 : null;
+  const chips: { label: string; v: number | null | undefined; thin?: boolean }[] = [
+    { label: '1 day', v: t.day1, thin: t.day1Thin },
     { label: '7 day', v: t.day7 },
     { label: '30 day', v: t.day30 },
   ];
-  const pts = t.history ?? [];
   return (
     <View style={{ gap: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Market trend</Text>
-        {t.changePct != null ? (
-          <Text style={{ color: t.changePct >= 0 ? colors.green : colors.amber, fontWeight: '800' }}>
-            {t.changePct >= 0 ? '▲' : '▼'} {Math.abs(t.changePct)}% <Text style={{ color: colors.muted, fontWeight: '400', fontSize: 12 }}>7 day vs 30 day</Text>
+        {change != null ? (
+          <Text style={{ color: change >= 0 ? colors.green : colors.amber, fontWeight: '800' }}>
+            {change >= 0 ? '▲' : '▼'} {Math.abs(change)}% <Text style={{ color: colors.muted, fontWeight: '400', fontSize: 12 }}>over {days === 1 ? '1 day' : `${days} days`}</Text>
           </Text>
         ) : null}
       </View>
-      {usd && pts.length >= 2 ? <MarketChart series={[{ label: 'Market price (USD)', points: pts }]} height={180} /> : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {(['1D', '7D', '30D'] as const).map((v) => (
+          <Pressable key={v} onPress={() => setView(v)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: view === v ? colors.text : 'transparent' }}>
+            <Text style={{ color: view === v ? colors.bg : colors.text, fontWeight: '800' }}>{v === '1D' ? '1 day' : v === '7D' ? '7 days' : '30 days'}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {usd && pts.length >= 2 ? (
+        <MarketChart key={view} series={[{ label: 'Market price (USD)', points: pts }]} height={180} hideRanges rangeLabel={`past ${days === 1 ? 'day' : days + ' days'}`} />
+      ) : (
+        <Text style={{ color: colors.muted, fontSize: 13 }}>{view === '1D' && t.day1Thin ? 'Too few sales in the last day to draw a 1-day line.' : 'Not enough price history for this view yet.'}</Text>
+      )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {chips.map((c) => (
           <View key={c.label} style={{ flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 8, alignItems: 'center' }}>
             <Text style={{ color: colors.muted, fontSize: 12 }}>{c.label} avg</Text>
             <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{c.v == null ? 'n/a' : `${sym}${c.v.toFixed(2)}`}</Text>
-            {c.label === '1 day' && t.day1Thin ? <Text style={{ color: colors.amber, fontSize: 11 }}>few sales</Text> : null}
+            {c.thin ? <Text style={{ color: colors.amber, fontSize: 11 }}>few sales</Text> : null}
           </View>
         ))}
       </View>
-      {t.usdMarket != null ? <Text style={{ color: colors.text, fontSize: 13 }}>TCGplayer market price right now (US): <Text style={{ fontWeight: '800' }}>${t.usdMarket.toFixed(2)}</Text></Text> : null}
-      {t.day1Thin ? <Text style={{ color: colors.amber, fontSize: 12, lineHeight: 17 }}>The 1-day average is far from the 7-day one because it rests on only a few sales, so it is left off the line. It is not a real price drop.</Text> : null}
+      {now != null ? <Text style={{ color: colors.text, fontSize: 13 }}>Market price right now (TCGplayer, US): <Text style={{ fontWeight: '800' }}>${now.toFixed(2)}</Text></Text> : null}
       <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>
         {usd
-          ? `The line and averages come from Cardmarket, the European market, converted to US dollars at about ${t.rate ? t.rate.toFixed(3) : ''} dollars per euro. They show how that market is moving, not your US price: use the TCGplayer price above for that. The line joins the 30-day, 7-day and 1-day averages until the app has saved enough nightly US prices to draw a full line.`
+          ? t.scaled
+            ? 'The line ends at the market price shown above. The 1, 7 and 30 day levels follow how the European (Cardmarket) market has moved and are scaled to that US price, so all numbers agree. They are a guide, not exact sales. A real day-by-day US line fills in as the app saves nightly prices.'
+            : `The averages come from Cardmarket, the European market, converted to US dollars at about ${t.rate ? t.rate.toFixed(3) : ''} per euro.`
           : 'These are European (Cardmarket) prices in euros. The dollar conversion is not available right now, so no chart is drawn.'}
       </Text>
     </View>
