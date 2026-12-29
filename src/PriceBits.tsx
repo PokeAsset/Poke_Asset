@@ -591,6 +591,19 @@ export function TrendsPanel({ name, number, setName, total, price }: { name: str
           : [{ date: day(30), price: t.day30 }, { date: day(7), price: t.day7 }, { date: day(1), price: t.day1Thin ? null : t.day1 }];
     pts = [...raw.filter((p): p is { date: string; price: number } => typeof p.price === 'number'), { date: day(0), price: now }];
   }
+  // one point per day so a finger or mouse can read any day: days between known readings are straight-line estimates
+  if (real.length < 2 && view !== '1D' && pts.length >= 2) {
+    const at = (d: string) => new Date(`${d}T12:00:00`).getTime();
+    const out: { date: string; price: number }[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const span = Math.max(1, Math.round((at(b.date) - at(a.date)) / DAY));
+      for (let k = 0; k < span; k++) out.push({ date: new Date(at(a.date) + k * DAY).toISOString().slice(0, 10), price: Math.round((a.price + ((b.price - a.price) * k) / span) * 100) / 100 });
+    }
+    out.push(pts[pts.length - 1]);
+    pts = out;
+  }
   const change = pts.length >= 2 ? Math.round(((pts[pts.length - 1].price - pts[0].price) / pts[0].price) * 1000) / 10 : null;
   const chips: { label: string; v: number | null | undefined; thin?: boolean }[] = [
     { label: '1 day', v: t.day1, thin: t.day1Thin },
@@ -632,7 +645,7 @@ export function TrendsPanel({ name, number, setName, total, price }: { name: str
       <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>
         {usd
           ? t.scaled
-            ? 'The line ends at the market price shown above. The 1, 7 and 30 day levels follow how the European (Cardmarket) market has moved and are scaled to that US price, so all numbers agree. They are a guide, not exact sales. A real day-by-day US line fills in as the app saves nightly prices.'
+            ? 'The line ends at the market price shown above. The 1, 7 and 30 day levels follow how the European (Cardmarket) market has moved and are scaled to that US price, so all numbers agree. Days between the known averages are estimated straight lines, so drag along the line to read any day as a guide, not an exact sale. A real day-by-day US line fills in as the app saves nightly prices.'
             : `The averages come from Cardmarket, the European market, converted to US dollars at about ${t.rate ? t.rate.toFixed(3) : ''} per euro.`
           : 'These are European (Cardmarket) prices in euros. The dollar conversion is not available right now, so no chart is drawn.'}
       </Text>
