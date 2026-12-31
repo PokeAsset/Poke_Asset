@@ -12,7 +12,8 @@ import { priceDetail, variantList } from '../api';
 import { checkOffer } from '../offer';
 import { ebaySoldUrl } from '../fallback';
 import { Linking } from 'react-native';
-import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, ForeignMatch, TrendsPanel, Gauge, HistoryPanel, ListingPanel, SellCompare, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
+import { PlacesToSell } from '../PlacesToSell';
+import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, ForeignMatch, TrendsPanel, Gauge, HistoryPanel, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
 import { catalogConfirms, fastAccepted, isEnglishCard, mergeCandidates, variantFromGuess, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
 import { imageSignature, photoSignature } from '../shrink';
 import { readCardLocally } from '../ocr';
@@ -314,7 +315,7 @@ export default function Scan() {
         </Panel>
       ) : null}
       {localRead && card ? <Text style={{ color: colors.green, fontSize: 13 }}>Read on your device. No AI scan was used.</Text> : null}
-      {card && !busy && isEnglishCard(guess?.language) ? <TrendsPanel name={card.name} number={card.number} setName={card.set.name} total={card.set.printedTotal} price={priceDetail(card, variant).market} /> : null}
+      {card && !busy && isEnglishCard(guess?.language) ? <TrendsPanel name={card.name} number={card.number} setName={card.set.name} total={card.set.printedTotal} price={priceDetail(card, variant).market} condition={cond} /> : null}
       {guess?.name && !busy && !isEnglishCard(guess.language) && !localRead ? <ForeignMatch guess={guess} /> : null}
       {pick ? (
         <Panel style={{ gap: 10, borderWidth: 1, borderColor: colors.amber }}>
@@ -427,7 +428,7 @@ export default function Scan() {
               {result ? <Text style={{ color: colors.text }}>{result.text}</Text> : null}
             </View>
           ) : null}
-          {r.unit != null ? <SellCompare value={r.unit} offer={offer} /> : null}
+          {r.unit != null ? <PlacesToSell price={r.unit} condition={cond} cardName={card.name} onFindShops={() => nav.navigate('Sell')} /> : null}
           {r.unit != null ? <ListingPanel card={card} condition={cond} value={r.unit} printing={printings.find((v) => v.key === variant)?.label} offer={offer} /> : null}
 
           {r.unit != null ? <AlertBox card={card} market={r.market} /> : null}

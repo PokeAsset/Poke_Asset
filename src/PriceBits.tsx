@@ -5,7 +5,8 @@ import { colors, radius } from './theme';
 import { Btn, Loading, notify } from './ui';
 import { AskingRange, ebaySoldUrl, fetchAskingRange } from './fallback';
 import { sellQuery } from './shoebox';
-import { Card } from './types';
+import { Card, Condition } from './types';
+import { CONDITION_FACTORS } from './valuePrefs';
 import { AuthRead, CardGuess, ForeignCard, LocalShop, LocalShops, checkAuthenticity, fetchLocalShops, lookupForeignCard, fetchTrends, Trends } from './server';
 import { PhotoData } from './ui';
 import { copyText } from './share';
@@ -588,8 +589,20 @@ export function ForeignMatch({ guess }: { guess: CardGuess }) {
 }
 
 /** Market chart in US dollars with three views only: 1 day, 7 days, 30 days. Every number is tied to the TCGplayer price the app shows. */
-export function TrendsPanel({ name, number, setName, total, price }: { name: string; number: string; setName: string; total?: string | number | null; price?: number | null }) {
+const TREND_LOOKS: { label: string; cond: Condition }[] = [
+  { label: 'Like New', cond: 'Near Mint' },
+  { label: 'Lightly Played', cond: 'Lightly Played' },
+  { label: 'Played', cond: 'Moderately Played' },
+  { label: 'Damaged', cond: 'Damaged' },
+];
+
+export function TrendsPanel({ name, number, setName, total, price, condition }: { name: string; number: string; setName: string; total?: string | number | null; price?: number | null; condition?: Condition }) {
   const [t, setT] = useState<Trends | null>(null);
+  const [cond, setCond] = useState<Condition>(condition ?? 'Near Mint');
+  useEffect(() => {
+    if (condition) setCond(condition);
+  }, [condition]);
+  const factor = CONDITION_FACTORS[cond] ?? 1;
   const [view, setView] = useState<'1D' | '7D' | '30D'>('7D');
   useEffect(() => {
     let live = true;
@@ -602,7 +615,8 @@ export function TrendsPanel({ name, number, setName, total, price }: { name: str
   if (!t || !t.available || (t.day1 == null && t.day7 == null && t.day30 == null)) return null;
   const usd = t.currency === 'USD';
   const sym = usd ? '$' : '€';
-  const now = t.usdMarket ?? null;
+  const now = t.usdMarket != null ? Math.round(t.usdMarket * factor * 100) / 100 : null;
+  const sc = (v: number | null | undefined) => (v == null ? v : Math.round(v * factor * 100) / 100);
   const DAY = 86400000;
   const day = (back: number) => new Date(Date.now() - back * DAY).toISOString().slice(0, 10);
   const days = view === '1D' ? 1 : view === '7D' ? 7 : 30;
@@ -632,11 +646,12 @@ export function TrendsPanel({ name, number, setName, total, price }: { name: str
     out.push(pts[pts.length - 1]);
     pts = out;
   }
+  pts = pts.map((p) => ({ ...p, price: Math.round(p.price * factor * 100) / 100 }));
   const change = pts.length >= 2 ? Math.round(((pts[pts.length - 1].price - pts[0].price) / pts[0].price) * 1000) / 10 : null;
   const chips: { label: string; v: number | null | undefined; thin?: boolean }[] = [
-    { label: '1 day', v: t.day1, thin: t.day1Thin },
-    { label: '7 day', v: t.day7 },
-    { label: '30 day', v: t.day30 },
+    { label: '1 day', v: sc(t.day1), thin: t.day1Thin },
+    { label: '7 day', v: sc(t.day7) },
+    { label: '30 day', v: sc(t.day30) },
   ];
   return (
     <View style={{ gap: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12 }}>
@@ -648,6 +663,13 @@ export function TrendsPanel({ name, number, setName, total, price }: { name: str
           </Text>
         ) : null}
       </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {TREND_LOOKS.map((l) => (
+          <Pressable key={l.label} onPress={() => setCond(l.cond)} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: cond === l.cond ? colors.gold : colors.border, backgroundColor: cond === l.cond ? colors.tintGold : 'transparent' }}>
+            <Text style={{ color: cond === l.cond ? colors.gold : colors.text, fontWeight: '700', fontSize: 13 }}>{l.label}</Text>
+          </Pressable>
+        ))}
+      </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {(['1D', '7D', '30D'] as const).map((v) => (
           <Pressable key={v} onPress={() => setView(v)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: view === v ? colors.text : 'transparent' }}>
@@ -656,7 +678,7 @@ export function TrendsPanel({ name, number, setName, total, price }: { name: str
         ))}
       </View>
       {usd && pts.length >= 2 ? (
-        <MarketChart key={view} series={[{ label: 'Market price (USD)', points: pts }]} height={180} hideRanges rangeLabel={`past ${days === 1 ? 'day' : days + ' days'}`} />
+        <MarketChart key={view + cond} series={[{ label: 'Market price (USD)', points: pts }]} height={180} hideRanges rangeLabel={`past ${days === 1 ? 'day' : days + ' days'}`} />
       ) : (
         <Text style={{ color: colors.muted, fontSize: 13 }}>{view === '1D' && t.day1Thin ? 'Too few sales in the last day to draw a 1-day line.' : 'Not enough price history for this view yet.'}</Text>
       )}
@@ -669,7 +691,7 @@ export function TrendsPanel({ name, number, setName, total, price }: { name: str
           </View>
         ))}
       </View>
-      {now != null ? <Text style={{ color: colors.text, fontSize: 13 }}>Market price right now (TCGplayer, US): <Text style={{ fontWeight: '800' }}>${now.toFixed(2)}</Text></Text> : null}
+      {now != null ? <Text style={{ color: colors.text, fontSize: 13 }}>Market price right now ({TREND_LOOKS.find((l) => l.cond === cond)?.label ?? cond}, TCGplayer US): <Text style={{ fontWeight: '800' }}>${now.toFixed(2)}</Text></Text> : null}
       <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>
         {usd
           ? t.scaled
