@@ -12,7 +12,7 @@ import { priceDetail, variantList } from '../api';
 import { checkOffer } from '../offer';
 import { ebaySoldUrl } from '../fallback';
 import { Linking } from 'react-native';
-import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, ForeignMatch, TrendsPanel, Gauge, HistoryPanel, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
+import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, ForeignMatch, TrendsPanel, Gauge, HistoryPanel, ListingPanel, SellCompare, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
 import { catalogConfirms, fastAccepted, isEnglishCard, mergeCandidates, variantFromGuess, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
 import { imageSignature, photoSignature } from '../shrink';
 import { readCardLocally } from '../ocr';
@@ -427,6 +427,7 @@ export default function Scan() {
               {result ? <Text style={{ color: colors.text }}>{result.text}</Text> : null}
             </View>
           ) : null}
+          {r.unit != null ? <SellCompare value={r.unit} offer={offer} /> : null}
           {r.unit != null ? <ListingPanel card={card} condition={cond} value={r.unit} printing={printings.find((v) => v.key === variant)?.label} offer={offer} /> : null}
 
           {r.unit != null ? <AlertBox card={card} market={r.market} /> : null}

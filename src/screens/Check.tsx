@@ -9,7 +9,7 @@ import { track } from '../analytics';
 import { Card, Condition } from '../types';
 import { CONDITIONS, BoxItem, addItem, itemId, printingHint, rate, sellQuery } from '../shoebox';
 import { SCAM_TIPS, checkOffer } from '../offer';
-import { AskingBox, AuthPanel, Gauge, ListingPanel, SoldButton, TierPills, VintagePanel } from '../PriceBits';
+import { AskingBox, AuthPanel, Gauge, ListingPanel, SellCompare, SoldButton, TierPills, VintagePanel } from '../PriceBits';
 import { cardSummaryText, shareText } from '../share';
 import { notify } from '../ui';
 import { useBox } from '../shoeboxStore';
@@ -182,6 +182,7 @@ export default function Check() {
             </Text>
           </Panel>
 
+          {r.unit != null ? <SellCompare value={r.unit} offer={offer} /> : null}
           {r.unit != null ? <ListingPanel card={card} condition={cond} value={r.unit} printing={printings.find((v) => v.key === variant)?.label} offer={offer} /> : null}
           <AuthPanel />
 

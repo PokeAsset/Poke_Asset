@@ -1,4 +1,4 @@
-import { PLATFORMS, feesFor } from './seller';
+import { PLATFORMS, feesFor, profitFor } from './seller';
 
 /**
  * "Is this offer fair?" Compares what someone offers for a card with its estimated value and with what the owner
@@ -78,3 +78,30 @@ export const SCAM_TIPS: string[] = [
   'To sell in person, meet in a public place or a card shop, and bring the cards yourself.',
   'Take clear photos of the card and keep your shipping receipt and tracking number.',
 ];
+
+/** Shipping a seller would pay, assumed from the card's value: a stamped envelope for cheap cards, tracked and insured above that. */
+export const assumedShipping = (value: number) => (value < 20 ? 1.5 : value < 100 ? 5 : 9);
+
+export type SellOption = { id: string; label: string; keep: number; note: string };
+
+/**
+ * What you would keep at each place, next to the offer on the table. Estimates from the fee tables in seller.ts plus
+ * an assumed shipping cost (shown to the person). The best option comes first. Fees and shipping are not exact.
+ */
+export function sellCompare(value: number, offer: number | null): { options: SellOption[]; ship: number; best: string } | null {
+  if (!(value > 0) || !isFinite(value)) return null;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const ship = assumedShipping(value);
+  const net = (id: string, shipCost: number) => {
+    const p = PLATFORMS.find((x) => x.id === id)!;
+    return Math.max(0, r2(profitFor(p, { price: value, shipCharged: 0, shipCost, supplies: 0.25, cost: 0 }).net));
+  };
+  const options: SellOption[] = [
+    { id: 'tcg', label: 'TCGplayer', keep: net('tcg', ship), note: 'after fees and shipping' },
+    { id: 'ebay', label: 'eBay', keep: net('ebay', ship), note: 'after fees and shipping' },
+    { id: 'person', label: 'In person at full price', keep: r2(value), note: 'no fees, but you have to find a buyer' },
+  ];
+  if (offer != null && isFinite(offer) && offer >= 0) options.push({ id: 'offer', label: 'The offer you got', keep: r2(offer), note: 'paid now, no shipping or waiting' });
+  options.sort((a, b) => b.keep - a.keep);
+  return { options, ship, best: options[0].label };
+}

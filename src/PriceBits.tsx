@@ -9,6 +9,7 @@ import { Card } from './types';
 import { AuthRead, CardGuess, ForeignCard, LocalShop, LocalShops, checkAuthenticity, fetchLocalShops, lookupForeignCard, fetchTrends, Trends } from './server';
 import { PhotoData } from './ui';
 import { copyText } from './share';
+import { sellCompare } from './offer';
 import { AUTH_CHECKS, CASH_RANGE, CREDIT_RANGE, VINTAGE_ROWS, VINTAGE_WARNING, canBeShadowless, counterOffer, ebayTitle, isVintage, listingDescription, payoutRange } from './extras';
 import { formatMoney } from './api';
 import { ebayNet, priceTiers } from './offer';
@@ -95,6 +96,33 @@ const money = (n: number) => formatMoney(n);
 const range = (r: [number, number]) => `${money(r[0])} to ${money(r[1])}`;
 
 /** Typical shop payouts as ranges: cash today vs store credit. Not any one shop's offer. */
+/** "What you would keep" at each place, with the offer included so it can be compared at a glance. */
+export function SellCompare({ value, offer }: { value: number; offer: number | null }) {
+  const c = sellCompare(value, offer);
+  if (!c) return null;
+  const top = c.options[0].keep;
+  return (
+    <View style={{ gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12 }}>
+      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>What you would keep</Text>
+      {c.options.map((o) => (
+        <View key={o.id} style={{ gap: 3 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ color: colors.text, fontWeight: o.id === 'offer' ? '800' : '600' }}>{o.label}</Text>
+            <Text style={{ color: colors.text, fontWeight: '800' }}>{formatMoney(o.keep)}</Text>
+          </View>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.border }}>
+            <View style={{ height: 6, borderRadius: 3, width: `${top > 0 ? Math.max(3, (o.keep / top) * 100) : 3}%`, backgroundColor: o.id === 'offer' ? colors.gold : colors.green }} />
+          </View>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>{o.note}</Text>
+        </View>
+      ))}
+      <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>
+        Estimates only. Assumes about {formatMoney(c.ship)} shipping and the standard fees for a normal seller account. Your fees can differ.
+      </Text>
+    </View>
+  );
+}
+
 export function Payouts({ value }: { value?: number | null }) {
   if (value == null || !(value > 0)) return null;
   return (
