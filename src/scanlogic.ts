@@ -27,19 +27,35 @@ export function typicalPrice(history: SeriesPoint[] | null | undefined, days = 3
   return m == null ? null : { value: Math.round(m * 100) / 100, n: pts.length };
 }
 
-export type Confidence = { level: 'high' | 'medium' | 'low'; reasons: string[]; low: number | null; high: number | null };
+export type Confidence = { level: 'high' | 'medium' | 'low'; reasons: string[]; good: string[]; low: number | null; high: number | null };
 
-/** How much to trust the price shown. Honest about thin or old data. */
-export function priceConfidence(card: Card, variant?: string, typical?: { value: number; n: number } | null, now = Date.now()): Confidence | null {
+/**
+ * How much to trust the price shown. Fresh prices and a second source that agrees raise confidence; old, thin or
+ * jumping prices lower it. `cross` is another source's price for the same card (TCGdex), used only to check agreement.
+ */
+export function priceConfidence(card: Card, variant?: string, typical?: { value: number; n: number } | null, now = Date.now(), cross?: number | null): Confidence | null {
   const d = priceDetail(card, variant);
   if (d.market == null) return null;
   const reasons: string[] = [];
+  const good: string[] = [];
   let level: Confidence['level'] = 'high';
   const bump = (to: Confidence['level']) => {
     const rank = { high: 0, medium: 1, low: 2 } as const;
     if (rank[to] > rank[level]) level = to;
   };
   const age = priceAge(d.updatedAt, now);
+  const fresh = age.days != null && age.days <= 3;
+  let agrees = false;
+  if (cross != null && cross > 0 && d.market > 0) {
+    const gap = Math.abs(cross - d.market) / d.market;
+    if (gap <= 0.1) {
+      agrees = true;
+      good.push(`A second source (TCGdex) agrees within ${Math.max(1, Math.round(gap * 100))}%.`);
+    } else if (gap > 0.25) {
+      reasons.push(`A second source (TCGdex) shows about $${cross.toFixed(2)}, so check sold listings.`);
+      bump('medium');
+    }
+  }
   if (age.days == null) {
     reasons.push('This price has no date on it.');
     bump('medium');
@@ -49,20 +65,24 @@ export function priceConfidence(card: Card, variant?: string, typical?: { value:
   } else if (age.days > 7) {
     reasons.push(`The price is ${age.days} days old.`);
     bump('medium');
+  } else if (fresh) {
+    good.push(age.days <= 1 ? 'Price updated in the last day.' : `Price updated ${age.days} days ago.`);
   }
   if (d.low == null || d.high == null) {
-    reasons.push('Only one price point is available.');
-    bump('medium');
-  } else if (d.market > 0 && (d.high - d.low) / d.market > 2) {
+    if (!fresh && !agrees) {
+      reasons.push('Only one price point is available.');
+      bump('medium');
+    }
+  } else if (d.market > 0 && (d.high - d.low) / d.market > 3 && !agrees) {
     reasons.push('Listings for this card vary a lot.');
     bump('medium');
   }
-  if (typical && d.market > 0 && Math.abs(typical.value - d.market) / d.market > 0.25) {
+  if (typical && d.market > 0 && Math.abs(typical.value - d.market) / d.market > 0.35) {
     reasons.push(`The price moved recently: the typical price this month is about $${typical.value.toFixed(2)}.`);
-    bump('medium');
+    if (!agrees) bump('medium');
   }
   if (d.market < 1) reasons.push('Cheap cards swing a lot in price.');
-  return { level, reasons, low: d.low, high: d.high };
+  return { level, reasons, good, low: d.low, high: d.high };
 }
 
 const norm = (s?: string | null) => (s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');

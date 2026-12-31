@@ -13,7 +13,7 @@ import { checkOffer } from '../offer';
 import { ebaySoldUrl } from '../fallback';
 import { Linking } from 'react-native';
 import { PlacesToSell } from '../PlacesToSell';
-import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, ForeignMatch, TrendsPanel, Gauge, HistoryPanel, ListingPanel, NearbySell, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
+import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, ForeignMatch, TrendsPanel, Gauge, HistoryPanel, ListingPanel, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
 import { catalogConfirms, fastAccepted, isEnglishCard, mergeCandidates, variantFromGuess, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
 import { imageSignature, photoSignature } from '../shrink';
 import { readCardLocally } from '../ocr';
@@ -90,6 +90,8 @@ export default function Scan() {
   const [added, setAdded] = useState(false);
   const [binder, setBinder] = useState(false);
   const [variant, setVariant] = useState<string | undefined>(undefined);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [crossPrice, setCrossPrice] = useState<number | null>(null);
   const [binderAdded, setBinderAdded] = useState<string[]>([]);
   const [pick, setPick] = useState<Card[] | null>(null);
   const [note, setNote] = useState('');
@@ -259,6 +261,7 @@ export default function Scan() {
   };
 
   const card = matches && matches.length && !pick ? matches[Math.min(pickIdx, matches.length - 1)] : null;
+  useEffect(() => setCrossPrice(null), [card?.id]);
   const hist = useRawHistory(card);
   const foreign = !isEnglishCard(guess?.language) && !localRead;
   // The reader saw a 1st Edition stamp or holo foil: pre-select that printing's price (the chips still let the person change it).
@@ -315,7 +318,6 @@ export default function Scan() {
         </Panel>
       ) : null}
       {localRead && card ? <Text style={{ color: colors.green, fontSize: 13 }}>Read on your device. No AI scan was used.</Text> : null}
-      {card && !busy && isEnglishCard(guess?.language) ? <TrendsPanel name={card.name} number={card.number} setName={card.set.name} total={card.set.printedTotal} price={priceDetail(card, variant).market} condition={cond} /> : null}
       {guess?.name && !busy && !isEnglishCard(guess.language) && !localRead ? <ForeignMatch guess={guess} /> : null}
       {pick ? (
         <Panel style={{ gap: 10, borderWidth: 1, borderColor: colors.amber }}>
@@ -393,26 +395,13 @@ export default function Scan() {
             <Text style={{ color: colors.text, fontSize: 40, fontWeight: '800' }}>{r.unit == null ? 'No price yet' : formatMoney(r.unit)}</Text>
           </View>
           {r.unit != null ? <TierPills value={r.unit} /> : <AskingBox card={card} />}
-          {r.unit != null ? <ConfidenceBadge conf={priceConfidence(card, variant, hist.typical)} market={r.market} /> : null}
+          {r.unit != null ? <ConfidenceBadge conf={priceConfidence(card, variant, hist.typical, Date.now(), crossPrice)} market={r.market} /> : null}
           {r.unit != null && hist.typical ? <Text style={{ color: colors.muted, fontSize: 13 }}>Typical price over the last month: {formatMoney(hist.typical.value)} (Near Mint, from {hist.typical.n} readings).</Text> : null}
 
-          {r.unit != null ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <View style={{ borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.tintSlot, borderWidth: 1, borderColor: r.verdict === 'grade' ? colors.green : colors.border }}>
-                <Text style={{ color: r.verdict === 'grade' ? colors.green : colors.muted, fontWeight: '800', fontSize: 13 }}>
-                  Worth grading? {r.verdict === 'grade' ? 'Maybe, check it' : 'Probably not'}
-                </Text>
-              </View>
-              <Btn kind="gold" label="Is this card worth grading?" icon="speedometer-outline" onPress={() => { setHandoff(card, photo.photo); nav.navigate('Tabs', { screen: 'GradeTab', params: { card } }); }} />
-            </View>
-          ) : null}
-
-          {r.unit != null ? <HistoryPanel busy={hist.busy} points={hist.points} /> : null}
-
-          <AuthPanel photo={photo.photo} hint={`${card.name} ${card.set.name} #${card.number}`} />
-
-          <NearbySell value={r.unit} />
-
+          {r.unit != null && isEnglishCard(guess?.language) ? <TrendsPanel name={card.name} number={card.number} setName={card.set.name} total={card.set.printedTotal} price={priceDetail(card, variant).market} condition={cond} onData={(t) => setCrossPrice(t?.rawUsdMarket ?? null)} /> : null}
+          <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 2 }} />
+          {r.unit != null ? <PlacesToSell price={r.unit} condition={cond} cardName={card.name} /> : null}
+          <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 2 }} />
           {r.unit != null ? (
             <View style={{ gap: 8 }}>
               <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Did someone make you an offer?</Text>
@@ -428,7 +417,36 @@ export default function Scan() {
               {result ? <Text style={{ color: colors.text }}>{result.text}</Text> : null}
             </View>
           ) : null}
-          {r.unit != null ? <PlacesToSell price={r.unit} condition={cond} cardName={card.name} onFindShops={() => nav.navigate('Sell')} /> : null}
+          <Btn
+            kind="gold"
+            icon="add"
+            label={added ? 'Added to your box' : foreign ? 'Add to My Box (counted at English price)' : 'Add to My Box'}
+            onPress={() => {
+              updateBox((p) => addItem(p, card, cond, variant));
+              setAdded(true);
+            }}
+          />
+          <Pressable onPress={() => setMoreOpen(!moreOpen)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }}>
+            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>More tools</Text>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>{moreOpen ? 'Hide ▲' : 'Grading, listing help, alerts ▼'}</Text>
+          </Pressable>
+          {moreOpen ? (
+            <View style={{ gap: 14 }}>
+          {r.unit != null ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <View style={{ borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.tintSlot, borderWidth: 1, borderColor: r.verdict === 'grade' ? colors.green : colors.border }}>
+                <Text style={{ color: r.verdict === 'grade' ? colors.green : colors.muted, fontWeight: '800', fontSize: 13 }}>
+                  Worth grading? {r.verdict === 'grade' ? 'Maybe, check it' : 'Probably not'}
+                </Text>
+              </View>
+              <Btn kind="gold" label="Is this card worth grading?" icon="speedometer-outline" onPress={() => { setHandoff(card, photo.photo); nav.navigate('Tabs', { screen: 'GradeTab', params: { card } }); }} />
+            </View>
+          ) : null}
+
+          {r.unit != null ? <HistoryPanel busy={hist.busy} points={hist.points} /> : null}
+
+          <AuthPanel photo={photo.photo} hint={`${card.name} ${card.set.name} #${card.number}`} />
+
           {r.unit != null ? <ListingPanel card={card} condition={cond} value={r.unit} printing={printings.find((v) => v.key === variant)?.label} offer={offer} /> : null}
 
           {r.unit != null ? <AlertBox card={card} market={r.market} /> : null}
@@ -447,15 +465,6 @@ export default function Scan() {
               />
             ) : null}
           </View>
-          <Btn
-            kind="gold"
-            icon="add"
-            label={added ? 'Added to your box' : foreign ? 'Add to My Box (counted at English price)' : 'Add to My Box'}
-            onPress={() => {
-              updateBox((p) => addItem(p, card, cond, variant));
-              setAdded(true);
-            }}
-          />
           {matches && matches.length > 1 ? (
             <View style={{ gap: 6 }}>
               <Pressable onPress={() => setShowOthers(!showOthers)}>
@@ -468,6 +477,8 @@ export default function Scan() {
                     </Pressable>
                   ))
                 : null}
+            </View>
+          ) : null}
             </View>
           ) : null}
           <WrongButton said={`${card.name} | ${card.set.name} | #${card.number}`} how={`read as ${guess?.name ?? 'typed'} ${guess?.number ?? ''}, confidence ${guess?.confidence ?? '?'}`} />

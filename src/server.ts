@@ -285,7 +285,7 @@ export async function lookupForeignCard(g: CardGuess): Promise<ForeignCard[]> {
   return (await call<{ cards: ForeignCard[] }>(`/api/tcgdex?${q}`)).cards ?? [];
 }
 
-export type Trends = { available: boolean; day1?: number | null; day7?: number | null; day30?: number | null; changePct?: number | null; day1Thin?: boolean; scaled?: boolean; realHistory?: boolean; usdMarket?: number | null; currency?: 'USD' | 'EUR'; rate?: number | null; history?: { date: string; price: number }[]; source?: string; updated?: string | null };
+export type Trends = { available: boolean; day1?: number | null; day7?: number | null; day30?: number | null; changePct?: number | null; day1Thin?: boolean; scaled?: boolean; rawUsdMarket?: number | null; realHistory?: boolean; usdMarket?: number | null; currency?: 'USD' | 'EUR'; rate?: number | null; history?: { date: string; price: number }[]; source?: string; updated?: string | null };
 /** 1 / 7 / 30 day trend from the overnight sync. Never throws: no data just means the panel stays hidden. */
 export async function fetchTrends(name: string, number: string, setName: string, total?: string | number | null, price?: number | null): Promise<Trends> {
   try {

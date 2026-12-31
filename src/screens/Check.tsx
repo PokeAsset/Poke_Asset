@@ -183,7 +183,7 @@ export default function Check() {
             </Text>
           </Panel>
 
-          {r.unit != null ? <PlacesToSell price={r.unit} condition={cond} cardName={card.name} onFindShops={() => nav.navigate('Sell')} /> : null}
+          {r.unit != null ? <PlacesToSell price={r.unit} condition={cond} cardName={card.name} /> : null}
           {r.unit != null ? <ListingPanel card={card} condition={cond} value={r.unit} printing={printings.find((v) => v.key === variant)?.label} offer={offer} /> : null}
           <AuthPanel />
 

@@ -186,7 +186,7 @@ export function LocalShopsList({ zip, value }: { zip: string; value?: number | n
 }
 
 /** "Where to sell nearby": ZIP code saved on this device, partner shops, then shops from the map. */
-export function NearbySell({ value }: { value?: number | null }) {
+export function NearbySell({ value, bare }: { value?: number | null; bare?: boolean }) {
   const [zip, setZip] = useState('');
   useEffect(() => {
     AsyncStorage.getItem(ZIP_KEY).then((v) => { if (v && isZip(v)) setZip(v); }).catch(() => {});
@@ -201,7 +201,7 @@ export function NearbySell({ value }: { value?: number | null }) {
   const row = { backgroundColor: colors.tintSlot, borderRadius: radius.md, padding: 12, gap: 2 } as const;
   return (
     <View style={{ gap: 10 }}>
-      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Where to sell nearby</Text>
+      {bare ? null : <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Where to sell nearby</Text>}
       <TextInput
         value={zip}
         onChangeText={onZip}
@@ -232,7 +232,7 @@ export function NearbySell({ value }: { value?: number | null }) {
         );
       })}
       <LocalShopsList zip={zip} value={value} />
-      {value != null && value > 0 ? (
+      {!bare && value != null && value > 0 ? (
         <View style={row}>
           <Text style={{ color: colors.text, fontWeight: '800' }}>eBay (sell it yourself)</Text>
           <Text style={{ color: colors.muted }}>You would keep about {formatMoney(ebayNet(value))} after fees, before shipping.</Text>
@@ -447,7 +447,7 @@ export function useRawHistory(card: Card | null): { busy: boolean; points: Serie
 }
 
 const CONF_LOOK = {
-  high: { label: 'Price confidence: good', color: colors.green },
+  high: { label: 'Price confidence: high', color: colors.green },
   medium: { label: 'Price confidence: medium', color: colors.amber },
   low: { label: 'Price confidence: low', color: colors.red },
 } as const;
@@ -461,6 +461,9 @@ export function ConfidenceBadge({ conf, market }: { conf: Confidence | null; mar
     <View style={{ gap: 4 }}>
       <Text style={{ color: look.color, fontWeight: '800' }}>{look.label}</Text>
       {showRange ? <Text style={{ color: colors.text }}>Listings run from {formatMoney(conf.low)} to {formatMoney(conf.high)}, so treat {formatMoney(market)} as a middle guess.</Text> : null}
+      {(conf.good ?? []).map((r) => (
+        <Text key={r} style={{ color: colors.green, fontSize: 13 }}>✓ {r}</Text>
+      ))}
       {conf.reasons.map((r) => (
         <Text key={r} style={{ color: colors.muted, fontSize: 13 }}>• {r}</Text>
       ))}
@@ -596,7 +599,7 @@ const TREND_LOOKS: { label: string; cond: Condition }[] = [
   { label: 'Damaged', cond: 'Damaged' },
 ];
 
-export function TrendsPanel({ name, number, setName, total, price, condition }: { name: string; number: string; setName: string; total?: string | number | null; price?: number | null; condition?: Condition }) {
+export function TrendsPanel({ name, number, setName, total, price, condition, onData }: { name: string; number: string; setName: string; total?: string | number | null; price?: number | null; condition?: Condition; onData?: (t: Trends | null) => void }) {
   const [t, setT] = useState<Trends | null>(null);
   const [cond, setCond] = useState<Condition>(condition ?? 'Near Mint');
   useEffect(() => {
@@ -607,7 +610,11 @@ export function TrendsPanel({ name, number, setName, total, price, condition }: 
   useEffect(() => {
     let live = true;
     setT(null);
-    fetchTrends(name, number, setName, total, price).then((r) => live && setT(r));
+    fetchTrends(name, number, setName, total, price).then((r) => {
+      if (!live) return;
+      setT(r);
+      onData?.(r);
+    });
     return () => {
       live = false;
     };
@@ -623,15 +630,20 @@ export function TrendsPanel({ name, number, setName, total, price, condition }: 
   // real nightly readings when the sync has saved enough of them for this window, otherwise the three averages
   let pts: { date: string; price: number }[] = [];
   const real = (t.realHistory ? t.history ?? [] : []).filter((p) => p.date >= day(days));
+  // The 1-day average rests on very few sales and can sit far from today's price. It is used only when it is close
+  // to today's price (within 2%); otherwise the last day is drawn flat, so a thin average never shows as a drop.
+  const d1ok = t.day1 != null && now != null && !t.day1Thin && Math.abs(t.day1 * factor - now) / now <= 0.02;
+  const flatDay = view === '1D' && real.length < 2 && !d1ok;
   if (real.length >= 2) pts = real;
   else if (usd && now != null) {
+    const d1 = d1ok ? t.day1 : null;
     const raw: { date: string; price: number | null | undefined }[] =
       view === '1D'
-        ? [{ date: day(1), price: t.day1Thin ? null : t.day1 }]
+        ? [{ date: day(1), price: d1 ?? now / factor }]
         : view === '7D'
-          ? [{ date: day(7), price: t.day7 }, { date: day(1), price: t.day1Thin ? null : t.day1 }]
-          : [{ date: day(30), price: t.day30 }, { date: day(7), price: t.day7 }, { date: day(1), price: t.day1Thin ? null : t.day1 }];
-    pts = [...raw.filter((p): p is { date: string; price: number } => typeof p.price === 'number'), { date: day(0), price: now }];
+          ? [{ date: day(7), price: t.day7 }, { date: day(1), price: d1 }]
+          : [{ date: day(30), price: t.day30 }, { date: day(7), price: t.day7 }, { date: day(1), price: d1 }];
+    pts = [...raw.filter((p): p is { date: string; price: number } => typeof p.price === 'number'), { date: day(0), price: now / factor }];
   }
   // one point per day so a finger or mouse can read any day: days between known readings are straight-line estimates
   if (real.length < 2 && view !== '1D' && pts.length >= 2) {
@@ -647,9 +659,9 @@ export function TrendsPanel({ name, number, setName, total, price, condition }: 
     pts = out;
   }
   pts = pts.map((p) => ({ ...p, price: Math.round(p.price * factor * 100) / 100 }));
-  const change = pts.length >= 2 ? Math.round(((pts[pts.length - 1].price - pts[0].price) / pts[0].price) * 1000) / 10 : null;
+  const change = flatDay ? 0 : pts.length >= 2 ? Math.round(((pts[pts.length - 1].price - pts[0].price) / pts[0].price) * 1000) / 10 : null;
   const chips: { label: string; v: number | null | undefined; thin?: boolean }[] = [
-    { label: '1 day', v: sc(t.day1), thin: t.day1Thin },
+    { label: '1 day', v: sc(t.day1), thin: t.day1 != null && !d1ok },
     { label: '7 day', v: sc(t.day7) },
     { label: '30 day', v: sc(t.day30) },
   ];
@@ -657,7 +669,9 @@ export function TrendsPanel({ name, number, setName, total, price, condition }: 
     <View style={{ gap: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Market trend</Text>
-        {change != null ? (
+        {flatDay ? (
+          <Text style={{ color: colors.muted, fontWeight: '700' }}>No 1-day change recorded</Text>
+        ) : change != null ? (
           <Text style={{ color: change >= 0 ? colors.green : colors.amber, fontWeight: '800' }}>
             {change >= 0 ? '▲' : '▼'} {Math.abs(change)}% <Text style={{ color: colors.muted, fontWeight: '400', fontSize: 12 }}>over {days === 1 ? '1 day' : `${days} days`}</Text>
           </Text>
@@ -680,7 +694,7 @@ export function TrendsPanel({ name, number, setName, total, price, condition }: 
       {usd && pts.length >= 2 ? (
         <MarketChart key={view + cond} series={[{ label: 'Market price (USD)', points: pts }]} height={180} hideRanges rangeLabel={`past ${days === 1 ? 'day' : days + ' days'}`} />
       ) : (
-        <Text style={{ color: colors.muted, fontSize: 13 }}>{view === '1D' && t.day1Thin ? 'Too few sales in the last day to draw a 1-day line.' : 'Not enough price history for this view yet.'}</Text>
+        <Text style={{ color: colors.muted, fontSize: 13 }}>Not enough price history for this view yet.</Text>
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {chips.map((c) => (

@@ -165,7 +165,7 @@ module.exports = async (req, res) => {
   const finish = (o, hist) => {
     const a = align(o, anchorOf(o));
     const real = new Set((hist || []).filter((r) => r && typeof r.tcgplayer_market === 'number').map((r) => String(r.captured_at).slice(0, 10))).size >= 2;
-    return { ...a, realHistory: real, history: buildHistory(a, hist) };
+    return { ...a, rawUsdMarket: o.usdMarket ?? null, realHistory: real, history: buildHistory(a, hist) };
   };
 
   // 1) the stored copy from the overnight sync (fast)

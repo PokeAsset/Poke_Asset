@@ -3,6 +3,7 @@ import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius } from './theme';
 import { Btn } from './ui';
+import { NearbySell } from './PriceBits';
 import { formatMoney } from './api';
 import { ebaySoldUrl } from './fallback';
 import { Place, guideFor, placesToSell } from './placesToSell';
@@ -22,14 +23,15 @@ function Logo({ id }: { id: Place['id'] }) {
 }
 
 /** Shown after a scan, once the condition is chosen. Ranked by what the person keeps. */
-export function PlacesToSell({ price, condition, cardName, onFindShops }: { price: number; condition: string; cardName: string; onFindShops?: () => void }) {
+export function PlacesToSell({ price, condition, cardName }: { price: number; condition: string; cardName: string }) {
   const [open, setOpen] = useState<Place | null>(null);
+  const [shopsOpen, setShopsOpen] = useState(false);
   const places = placesToSell(price);
   if (!places) return null;
   const go = (p: Place) => {
     if (p.id === 'shop') {
       setOpen(null);
-      onFindShops?.();
+      setShopsOpen(true);
     } else if (p.id === 'ebay') Linking.openURL(ebaySoldUrl(cardName)).catch(() => {});
     else Linking.openURL('https://www.tcgplayer.com/search/pokemon/product?q=' + encodeURIComponent(cardName)).catch(() => {});
   };
@@ -61,13 +63,21 @@ export function PlacesToSell({ price, condition, cardName, onFindShops }: { pric
                 <Text style={{ color: colors.muted, fontSize: 13 }}>{p.line} · {p.speed}</Text>
               </View>
               <Pressable
-                onPress={() => setOpen(p)}
+                onPress={() => (p.id === 'shop' ? setShopsOpen(!shopsOpen) : setOpen(p))}
                 style={{ paddingHorizontal: 18, paddingVertical: 12, borderRadius: 14, backgroundColor: best ? colors.orange : 'transparent', borderWidth: best ? 0 : 1, borderColor: colors.text }}
               >
-                <Text style={{ color: best ? '#1a0d02' : colors.text, fontWeight: '800' }}>Sell Here</Text>
+                <Text style={{ color: best ? '#1a0d02' : colors.text, fontWeight: '800' }}>{p.id === 'shop' ? (shopsOpen ? 'Hide shops' : 'Find shops') : 'Sell Here'}</Text>
               </Pressable>
             </View>
             {p.id === 'shop' ? <Text style={{ color: colors.muted, fontSize: 12 }}>Typical shop cash rate (50%–65% of market value).</Text> : null}
+            {p.id === 'shop' && shopsOpen ? (
+              <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }}>
+                <NearbySell value={price} bare />
+                <Pressable onPress={() => setOpen(p)}>
+                  <Text style={{ color: colors.gold, fontWeight: '700' }}>How to sell to a card shop</Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
         );
       })}
