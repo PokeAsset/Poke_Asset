@@ -164,7 +164,7 @@ export default function Scan() {
       try {
         const fast = await identifyCardFast(photo.photo);
         if (fast.cardName && fast.cardNumber) {
-          const fm = await matchCards(fast.cardName, fast.cardNumber, null, fast.rarity);
+          const fm = await matchCards(fast.cardName, fast.cardNumber, fast.setName, fast.rarity, { total: fast.printedTotal, special: fast.special });
           if (fastAccepted(fast, fm)) {
             setGuess({ name: fast.cardName, number: fast.cardNumber, rarity: fast.rarity ?? undefined, confidence: 0.9, notes: 'Quick read' });
             setMatches(fm);
@@ -176,7 +176,7 @@ export default function Scan() {
       }
       setNote('Looking closer…');
       let g1 = await identifyCard(photo.photo);
-      let m1: Card[] = g1.name ? await matchCards(g1.name, g1.number, g1.setName) : [];
+      let m1: Card[] = g1.name ? await matchCards(g1.name, g1.number, g1.setName, null, { total: g1.printedTotal, special: g1.special }) : [];
       // The catalog has a card with this exact name, number and set total: it is real, so drop a "fake" guess.
       if (g1.suspectFake && catalogConfirms(g1, m1)) g1 = { ...g1, suspectFake: false, fakeReasons: [] };
       setGuess(g1);
@@ -194,9 +194,9 @@ export default function Scan() {
           if (readsAgree(g1, g2)) {
             const merged: CardGuess = { ...g1, number: g1.number ?? g2.number, setName: g1.setName ?? g2.setName, printedTotal: g1.printedTotal ?? g2.printedTotal, confidence: Math.max(g1.confidence ?? 0, g2.confidence ?? 0) };
             setGuess(merged);
-            m1 = await matchCards(merged.name as string, merged.number, merged.setName);
+            m1 = await matchCards(merged.name as string, merged.number, merged.setName, null, { total: merged.printedTotal, special: merged.special ?? g2.special });
           } else {
-            const m2 = await matchCards(g2.name, g2.number, g2.setName);
+            const m2 = await matchCards(g2.name, g2.number, g2.setName, null, { total: g2.printedTotal, special: g2.special ?? g1.special });
             const cands = await rankByArt(mergeCandidates(m1.slice(0, 3), m2.slice(0, 3)).slice(0, 5));
             if (cands.length) {
               setMatches(cands);

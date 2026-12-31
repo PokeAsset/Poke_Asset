@@ -167,14 +167,25 @@ export function catalogConfirms(g: { name?: string | null; number?: string | nul
  * Accepts only when the best catalog match has the same collector number and a matching name.
  * Anything else goes on to the slower full read, which also checks language and fakes.
  */
-export function fastAccepted(read: { cardName?: string | null; cardNumber?: string | null }, cards: { name: string; number: string }[]): boolean {
+export function fastAccepted(
+  read: { cardName?: string | null; cardNumber?: string | null; printedTotal?: string | null; special?: string | null },
+  cards: { name: string; number: string; set?: { printedTotal?: number | string | null; name?: string } }[],
+): boolean {
   const norm = (x: unknown) => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const num = (x: unknown) => String(x ?? '').split('/')[0].replace(/^0+(?=\d)/, '').toLowerCase();
   if (!read.cardName || !read.cardNumber || !cards.length) return false;
   const top = cards[0];
   const a = norm(read.cardName);
   const b = norm(top.name);
-  return num(top.number) === num(read.cardNumber) && !!a && !!b && (a === b || a.includes(b) || b.includes(a));
+  if (!(num(top.number) === num(read.cardNumber) && !!a && !!b && (a === b || a.includes(b) || b.includes(a)))) return false;
+  // The number after the slash names the set: when it was read, the matched card's set must agree.
+  const total = String(read.printedTotal ?? '').replace(/\D/g, '');
+  if (total && top.set?.printedTotal != null && String(top.set.printedTotal) !== total) return false;
+  // Gold star, promo and Celebrations cards are easy to confuse with the normal printing: the match must show it too.
+  if (read.special === 'gold_star' && !top.name.includes('★')) return false;
+  if (read.special === 'promo' && !/promo/i.test(top.set?.name ?? '') && !/^[a-z]/i.test(top.number)) return false;
+  if (read.special === 'celebrations' && !/celebrations/i.test(top.set?.name ?? '')) return false;
+  return true;
 }
 
 /**

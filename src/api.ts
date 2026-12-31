@@ -321,8 +321,11 @@ async function saveStored(k: string, v: Card[]): Promise<void> {
 }
 
 /** Finds the catalog card(s) for a name + number. Repeat lookups within 24 hours are answered from the device, with no network call. */
-export async function matchCards(name: string, number?: string | null, setName?: string | null, rarity?: string | null): Promise<Card[]> {
-  const k = `${name}|${number ?? ''}|${setName ?? ''}|${rarity ?? ''}`.toLowerCase();
+/** Extra clues read from the card: the number after the slash (identifies the set) and gold star / promo / celebrations looks. */
+export type MatchHints = { total?: string | null; special?: string | null };
+
+export async function matchCards(name: string, number?: string | null, setName?: string | null, rarity?: string | null, hints: MatchHints = {}): Promise<Card[]> {
+  const k = `${name}|${number ?? ''}|${setName ?? ''}|${rarity ?? ''}|${hints.total ?? ''}|${hints.special ?? ''}`.toLowerCase();
   const hit = matchMemo.get(k);
   if (hit && Date.now() - hit.t < MATCH_TTL) return hit.v;
   const disk = (await loadStored())[k];
@@ -330,7 +333,7 @@ export async function matchCards(name: string, number?: string | null, setName?:
     matchMemo.set(k, { t: disk.t, v: disk.v });
     return disk.v;
   }
-  const v = await matchCardsLive(name, number, setName, rarity);
+  const v = await matchCardsLive(name, number, setName, rarity, hints);
   if (v.length) {
     if (matchMemo.size > 200) matchMemo.delete(matchMemo.keys().next().value as string);
     matchMemo.set(k, { t: Date.now(), v });
@@ -339,25 +342,37 @@ export async function matchCards(name: string, number?: string | null, setName?:
   return v;
 }
 
-async function matchCardsLive(name: string, number?: string | null, setName?: string | null, rarity?: string | null): Promise<Card[]> {
-  const n = name.replace(/"/g, '').trim();
+/** Ranks catalog cards for a read: number, set total, set name, special look (gold star, promo, celebrations), then rarity. */
+export function scoreMatch(c: Card, o: { num?: string; want?: string; rar?: string; total?: string; special?: string | null }): number {
+  const setName = c.set.name.toLowerCase();
+  const total = String(c.set.printedTotal ?? '').replace(/^0+/, '');
+  let sc = 0;
+  if (o.num && c.number.toLowerCase() === o.num.toLowerCase()) sc += 4;
+  if (o.total && total === o.total.replace(/^0+/, '')) sc += 4;
+  if (o.want && setName.includes(o.want)) sc += 3;
+  if (o.special === 'gold_star') sc += c.name.includes('★') ? 5 : -2;
+  if (o.special === 'promo') sc += /promo/.test(setName) ? 4 : /^[a-z]/i.test(c.number) ? 1 : -1;
+  if (o.special === 'celebrations') sc += /celebrations/.test(setName) ? 5 : -1;
+  if (o.rar && (c.rarity ?? '').toLowerCase().includes(o.rar)) sc += 1;
+  return sc;
+}
+
+async function matchCardsLive(name: string, number?: string | null, setName?: string | null, rarity?: string | null, hints: MatchHints = {}): Promise<Card[]> {
+  const n = name.replace(/"/g, '').replace(/\s*[★*]\s*$/, '').trim();
   if (!n) return [];
   const num = (number ?? '').split('/')[0].replace(/^0+/, '').replace(/[^A-Za-z0-9]/g, '');
+  const total = String(hints.total ?? (number ?? '').split('/')[1] ?? '').replace(/\D/g, '');
+  const special = hints.special ?? null;
   const tries: string[] = [];
+  if (special === 'gold_star') tries.push(`name:"${n} ★"`);
+  if (num && total) tries.push(`name:"${n}" number:"${num}" set.printedTotal:${total}`);
   if (num) tries.push(`name:"${n}" number:"${num}"`);
   tries.push(`name:"${n}*"`);
   for (const q of tries) {
     const found = await query(q, 30).catch(() => [] as Card[]);
     if (found.length) {
-      const want = (setName ?? '').toLowerCase();
-      const rar = (rarity ?? '').toLowerCase().trim();
-      return found.sort((a, b) => {
-        const score = (c: Card) =>
-          (num && c.number.toLowerCase() === num.toLowerCase() ? 2 : 0) +
-          (want && c.set.name.toLowerCase().includes(want) ? 2 : 0) +
-          (rar && (c.rarity ?? '').toLowerCase().includes(rar) ? 1 : 0);
-        return score(b) - score(a);
-      });
+      const o = { num, want: (setName ?? '').toLowerCase(), rar: (rarity ?? '').toLowerCase().trim(), total, special };
+      return found.sort((a, b) => scoreMatch(b, o) - scoreMatch(a, o));
     }
   }
   return [];

@@ -8,20 +8,34 @@ const FAST_SCHEMA = {
     cardName: { type: 'STRING', nullable: true },
     cardNumber: { type: 'STRING', nullable: true },
     rarity: { type: 'STRING', nullable: true },
+    printedTotal: { type: 'STRING', nullable: true },
+    setName: { type: 'STRING', nullable: true },
+    special: { type: 'STRING', nullable: true, enum: ['gold_star', 'promo', 'celebrations', 'none'] },
   },
-  required: ['cardName', 'cardNumber', 'rarity'],
-  propertyOrdering: ['cardName', 'cardNumber', 'rarity'],
+  required: ['cardName', 'cardNumber', 'rarity', 'printedTotal', 'setName', 'special'],
+  propertyOrdering: ['cardName', 'cardNumber', 'printedTotal', 'setName', 'special', 'rarity'],
 };
 const cleanFast = (o) => {
   const f = (v, n) => (typeof v === 'string' && v.trim() && !/^(null|n\/a|unknown|none)$/i.test(v.trim()) ? v.trim().slice(0, n) : null);
-  return { cardName: f(o && o.cardName, 60), cardNumber: f(o && o.cardNumber, 12), rarity: f(o && o.rarity, 40) };
+  const sp = o && typeof o.special === 'string' ? o.special.trim().toLowerCase() : '';
+  return {
+    cardName: f(o && o.cardName, 60),
+    cardNumber: f(o && o.cardNumber, 12),
+    rarity: f(o && o.rarity, 40),
+    printedTotal: f(o && o.printedTotal, 8),
+    setName: f(o && o.setName, 60),
+    special: ['gold_star', 'promo', 'celebrations'].includes(sp) ? sp : null,
+  };
 };
 
 const PROMPTS = {
   cardFast:
-    'Read this Pokémon card photo. Return JSON with exactly three fields. ' +
-    'cardName: the card name as printed in English (include ex, V, VMAX, VSTAR if printed), else null. ' +
-    'cardNumber: the collector number before the slash, like "25" for 025/165 (keep letters like TG05 or SWSH123), else null. ' +
+    'Read this Pokémon card photo. Return JSON with exactly these fields. ' +
+    'cardName: the card name as printed in English (include ex, V, VMAX, VSTAR if printed; leave off a gold star symbol, it goes in special), else null. ' +
+    'cardNumber: the collector number before the slash, like "25" for 025/165 and "17" for 17/17 (keep letters like TG05 or SWSH123), else null. ' +
+    'printedTotal: the number AFTER the slash, like "165" for 025/165 and "17" for 17/17, else null. Read both numbers carefully: the number and the total together tell the set. ' +
+    'setName: only if the set name or logo is readable (for example a POP Series logo, Celebrations logo, or a Black Star Promo mark), else null. ' +
+    'special: "gold_star" if a gold star symbol is printed after the Pokémon name; "promo" if it says PROMO or has a Black Star Promo mark or a promo-style number like SWSH123, SM100 or XY01; "celebrations" if it has the Celebrations 25th anniversary logo; otherwise "none". ' +
     'rarity: the printed rarity word or symbol meaning (Common, Uncommon, Rare, Holo Rare, Ultra Rare...) else null. ' +
     'Use only what is printed and clearly readable. Never guess: null is better than a wrong answer.',
   card: [
@@ -33,6 +47,7 @@ const PROMPTS = {
     '"setName": the set name ONLY if the set name or a set logo is readable. Do not infer it from the collector number or the art. Otherwise null.',
     '"number": the collector number before the slash (for 025/165 that is "25"; keep letters like TG05 or SWSH123). Null if not clearly legible.',
     '"printedTotal": the number after the slash, or null.',
+    '"special": "gold_star" if a gold star symbol is printed after the Pokémon name (leave the star off "name"); "promo" if it says PROMO, shows a Black Star Promo mark or has a promo-style number like SWSH123, SM100 or XY01; "celebrations" if it has the Celebrations 25th anniversary logo; otherwise "none".',
     '"rarity": the rarity ONLY if it is printed as a word or clearly shown by the rarity symbol (circle, diamond, star); else null.',
     '"holo": true if the artwork area has a visible holographic or foil pattern, false if it is plainly flat, null if the glare or photo makes it impossible to tell.',
     '"reverseHolo": true only if the card body is foil but the artwork window is flat; otherwise false or null.',
@@ -51,7 +66,7 @@ const PROMPTS = {
     'the collector number (like 025/165), the set total, any set code or symbol, the copyright year, the HP and stage, and the card name. ' +
     'The photo may be upright, sideways or upside down: turn the card in your mind. ' +
     'Return JSON: {"name": string|null, "setName": string|null, "number": string|null (collector number before the slash), ' +
-    '"printedTotal": string|null, "rarity": string|null, "confidence": number 0-1, "notes": string, "suspectFake": boolean, "fakeReasons": [string], ' +
+    '"printedTotal": string|null, "special": "gold_star"|"promo"|"celebrations"|"none", "rarity": string|null, "confidence": number 0-1, "notes": string, "suspectFake": boolean, "fakeReasons": [string], ' +
     '"language": string (the language printed on the card, in English, like English or Japanese)}. ' +
     'Never guess a number you cannot read: use null. If it is not a Pokémon card, return {"name": null, "confidence": 0, "notes": "why", "suspectFake": false}.',
   authenticity:

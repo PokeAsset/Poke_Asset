@@ -195,6 +195,8 @@ export type CardGuess = {
   setName?: string | null;
   number?: string | null;
   printedTotal?: string | null;
+  /** gold_star, promo or celebrations when the card shows it */
+  special?: string | null;
   rarity?: string | null;
   confidence?: number;
   notes?: string;
@@ -209,20 +211,22 @@ export type CardGuess = {
   firstEdition?: boolean | null;
   shadowless?: boolean | null;
 };
-export type FastRead = { cardName: string | null; cardNumber: string | null; rarity: string | null };
+export type FastRead = { cardName: string | null; cardNumber: string | null; rarity: string | null; printedTotal?: string | null; setName?: string | null; special?: string | null };
 /** The quick read: a 600 px-wide photo, and the AI answers with only the name, number and rarity. */
 export async function identifyCardFast(photo: PhotoData): Promise<FastRead> {
   const small = await shrinkToWidth(photo, 600, 0.75);
   const r = (await post<{ result: FastRead }>('/api/vision', { task: 'cardFast', images: [img(small)] })).result;
   const f = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
-  return { cardName: f(r?.cardName, 60), cardNumber: f(r?.cardNumber, 12), rarity: f(r?.rarity, 40) };
+  const sp = typeof r?.special === 'string' ? r.special.trim().toLowerCase() : '';
+  return { cardName: f(r?.cardName, 60), cardNumber: f(r?.cardNumber, 12), rarity: f(r?.rarity, 40), printedTotal: f(r?.printedTotal, 8), setName: f(r?.setName, 60), special: ['gold_star', 'promo', 'celebrations'].includes(sp) ? sp : null };
 }
 
 /** pass 1 reads the whole card; pass 2 re-reads only the small print (number, set, name) as a second opinion. */
 export async function identifyCard(photo: PhotoData, pass: 1 | 2 = 1): Promise<CardGuess> {
   const small = await shrinkPhoto(photo, pass === 2 ? 1400 : 1000);
   const g = (await post<{ result: CardGuess }>('/api/vision', { task: pass === 2 ? 'card2' : 'card', images: [img(small)] })).result;
-  return { ...g, suspectFake: g?.suspectFake === true && Array.isArray(g?.fakeReasons) && g.fakeReasons.some((x: unknown) => typeof x === 'string' && x.trim().length > 0), fakeReasons: Array.isArray(g?.fakeReasons) ? g.fakeReasons.filter((x) => typeof x === 'string').slice(0, 5) : [], language: typeof g?.language === 'string' ? g.language.trim().slice(0, 30) : null, printedName: typeof g?.printedName === 'string' ? g.printedName.trim().slice(0, 60) : null, holo: g?.holo === true ? true : g?.holo === false ? false : null, reverseHolo: g?.reverseHolo === true ? true : null, firstEdition: g?.firstEdition === true ? true : g?.firstEdition === false ? false : null, shadowless: g?.shadowless === true ? true : null };
+  const sp = typeof g?.special === 'string' ? g.special.trim().toLowerCase() : '';
+  return { ...g, special: ['gold_star', 'promo', 'celebrations'].includes(sp) ? sp : null, suspectFake: g?.suspectFake === true && Array.isArray(g?.fakeReasons) && g.fakeReasons.some((x: unknown) => typeof x === 'string' && x.trim().length > 0), fakeReasons: Array.isArray(g?.fakeReasons) ? g.fakeReasons.filter((x) => typeof x === 'string').slice(0, 5) : [], language: typeof g?.language === 'string' ? g.language.trim().slice(0, 30) : null, printedName: typeof g?.printedName === 'string' ? g.printedName.trim().slice(0, 60) : null, holo: g?.holo === true ? true : g?.holo === false ? false : null, reverseHolo: g?.reverseHolo === true ? true : null, firstEdition: g?.firstEdition === true ? true : g?.firstEdition === false ? false : null, shadowless: g?.shadowless === true ? true : null };
 }
 
 export type AuthVerdict = 'no_flags' | 'some_flags' | 'likely_fake' | 'cannot_tell';

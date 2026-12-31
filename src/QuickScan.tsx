@@ -35,14 +35,14 @@ async function readOne(p: PhotoData): Promise<Item> {
   try {
     const f = await identifyCardFast(p);
     if (f.cardName && f.cardNumber) {
-      const m = await matchCards(f.cardName, f.cardNumber, null, f.rarity);
+      const m = await matchCards(f.cardName, f.cardNumber, f.setName, f.rarity, { total: f.printedTotal, special: f.special });
       if (fastAccepted(f, m)) return mk(m[0], m[0].name, 'ok');
     }
   } catch {
     // fall through to the full read
   }
   const g = await identifyCard(p);
-  const found = g.name ? await matchCards(g.name, g.number, g.setName) : [];
+  const found = g.name ? await matchCards(g.name, g.number, g.setName, null, { total: g.printedTotal, special: g.special }) : [];
   if (g.suspectFake && !catalogConfirms(g, found)) return mk(null, g.name ?? 'Unknown card', 'fake', (g.fakeReasons ?? [])[0]);
   if (!g.name) return mk(null, 'Not a card?', 'notfound', 'Could not read a card. Fill the frame and hold steady.');
   if (!isEnglishCard(g.language)) return mk(null, g.printedName || g.name, 'foreign', `${g.language} card. Open Price check for the catalog match.`);
