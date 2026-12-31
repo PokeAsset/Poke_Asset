@@ -19,6 +19,7 @@ import {
 import { useCardSearch } from './Home';
 import { useBoxHistory } from '../boxhistory';
 import { MarketChart } from '../charts';
+import { shopOffer } from '../shopMode';
 
 const verdictColor = (v: Verdict) =>
   v === 'grade' ? colors.gold : v === 'sell' ? colors.amber : v === 'keep' ? colors.text : colors.muted;
@@ -72,6 +73,14 @@ export default function Shoebox() {
   const offerNum = Number(boxOffer.replace(/[^0-9.]/g, ''));
   const boxCounter = boxOffer.trim() && isFinite(offerNum) ? counterOffer(sum.value, offerNum, 'my box of cards') : null;
 
+  const [shopOn, setShopOn] = useState(false);
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [shopText, setShopText] = useState('');
+  const pickedRows = rated.filter((r) => picked[r.item.id] && r.total != null);
+  const shopNum = Number(shopText.replace(/[^0-9.]/g, ''));
+  const shopRead = shopText.trim() && pickedRows.length ? shopOffer(pickedRows.map((r) => ({ name: r.item.card.name, total: r.total as number })), shopNum) : null;
+  const kindColor = shopRead ? (shopRead.kind === 'good' ? colors.green : shopRead.kind === 'fair' ? colors.gold : colors.amber) : colors.muted;
+
   const V = sum.byVerdict;
 
   return (
@@ -122,6 +131,59 @@ export default function Shoebox() {
 
       {items.length > 0 ? (
         <>
+          <Panel border={shopOn ? colors.gold : undefined} style={{ gap: 12 }}>
+            <Pressable onPress={() => setShopOn(!shopOn)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>At the card shop?</Text>
+                <Text style={{ color: colors.muted }}>Pick the cards they want, type their offer, and see if it is fair.</Text>
+              </View>
+              <Text style={{ color: colors.gold, fontWeight: '800' }}>{shopOn ? 'Close ▲' : 'Open ▼'}</Text>
+            </Pressable>
+            {shopOn ? (
+              <View style={{ gap: 10 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ color: colors.muted, fontWeight: '700' }}>1. Tap the cards they are offering on</Text>
+                  <Chip label={pickedRows.length === rated.length ? 'Clear' : 'Select all'} onPress={() => setPicked(pickedRows.length === rated.length ? {} : Object.fromEntries(rated.map((r) => [r.item.id, true])))} />
+                </View>
+                {rated.map((r) => {
+                  const on = !!picked[r.item.id];
+                  return (
+                    <Pressable key={r.item.id} onPress={() => setPicked({ ...picked, [r.item.id]: !on })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: on ? colors.gold : colors.border }}>
+                      <Text style={{ color: on ? colors.gold : colors.muted, fontSize: 18, fontWeight: '800' }}>{on ? '✓' : '○'}</Text>
+                      <Image source={{ uri: r.item.card.images.small }} style={{ width: 30, height: 42, borderRadius: 3 }} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: colors.text, fontWeight: '700' }} numberOfLines={1}>{r.item.card.name}{r.item.qty > 1 ? ` ×${r.item.qty}` : ''}</Text>
+                        <Text style={{ color: colors.muted, fontSize: 12 }} numberOfLines={1}>{r.item.card.set.name} · {r.item.condition}</Text>
+                      </View>
+                      <Text style={{ color: colors.text, fontWeight: '800' }}>{r.total == null ? '—' : formatMoney(r.total)}</Text>
+                    </Pressable>
+                  );
+                })}
+                <Text style={{ color: colors.muted, fontWeight: '700' }}>2. Their single cash offer for the cards you picked</Text>
+                <TextInput
+                  value={shopText}
+                  onChangeText={setShopText}
+                  keyboardType="decimal-pad"
+                  placeholder="Offer in dollars, like 48"
+                  placeholderTextColor={colors.muted}
+                  style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, color: colors.text, fontSize: 18 }}
+                />
+                {!pickedRows.length ? <Text style={{ color: colors.muted, fontSize: 13 }}>Pick at least one card above.</Text> : null}
+                {shopRead ? (
+                  <View style={{ gap: 8, borderWidth: 1, borderColor: kindColor, borderRadius: 14, padding: 12 }}>
+                    <Text style={{ color: kindColor, fontSize: 22, fontWeight: '800' }}>{shopRead.pct}% of market value</Text>
+                    <Text style={{ color: colors.text }}>{shopRead.headline}</Text>
+                    <Text style={{ color: colors.text }}>{shopRead.advice}</Text>
+                    <Text style={{ color: colors.muted, fontWeight: '700' }}>{shopRead.accept ? 'Reply to accept' : `Say this (asks for ${formatMoney(shopRead.ask)})`}</Text>
+                    <Text selectable style={{ color: colors.text }}>{shopRead.reply}</Text>
+                    <Btn kind="gold" icon="copy-outline" label="Copy what to say" onPress={async () => notify((await copyText(shopRead.reply)) ? 'Copied' : 'Could not copy', 'Paste it into a message, or read it out.')} />
+                    <Text style={{ color: colors.muted, fontSize: 12 }}>Shops pay different rates. 50% to 65% of market in cash is typical. Prices are estimates from TCGplayer.</Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </Panel>
+
           <Panel border={colors.gold} style={{ gap: 8 }}>
             <Text style={{ color: colors.gold, letterSpacing: 3, fontWeight: '700', fontSize: 13 }}>YOUR BOX IS WORTH ABOUT</Text>
             {boxHist.length >= 2 ? <MarketChart series={[{ label: 'My box', points: boxHist }]} note="One reading is saved each day you open your box, on this device only." /> : <Text style={{ color: colors.muted, fontSize: 12 }}>Come back another day and your box's value line will appear here.</Text>}

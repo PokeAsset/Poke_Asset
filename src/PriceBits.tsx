@@ -11,6 +11,7 @@ import { AuthRead, CardGuess, ForeignCard, LocalShop, LocalShops, checkAuthentic
 import { PhotoData } from './ui';
 import { copyText } from './share';
 import { sellCompare } from './offer';
+import { trendPill } from './trendpill';
 import { AUTH_CHECKS, CASH_RANGE, CREDIT_RANGE, VINTAGE_ROWS, VINTAGE_WARNING, canBeShadowless, counterOffer, ebayTitle, isVintage, listingDescription, payoutRange } from './extras';
 import { formatMoney } from './api';
 import { ebayNet, priceTiers } from './offer';
@@ -659,6 +660,7 @@ export function TrendsPanel({ name, number, setName, total, price, condition, on
     pts = out;
   }
   pts = pts.map((p) => ({ ...p, price: Math.round(p.price * factor * 100) / 100 }));
+  const pill = trendPill(now, sc(t.day30));
   const change = flatDay ? 0 : pts.length >= 2 ? Math.round(((pts[pts.length - 1].price - pts[0].price) / pts[0].price) * 1000) / 10 : null;
   const chips: { label: string; v: number | null | undefined; thin?: boolean }[] = [
     { label: '1 day', v: sc(t.day1), thin: t.day1 != null && !d1ok },
@@ -677,6 +679,11 @@ export function TrendsPanel({ name, number, setName, total, price, condition, on
           </Text>
         ) : null}
       </View>
+      {usd && pill ? (
+        <View style={{ alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.tintSlot, borderWidth: 1, borderColor: pill.tone === 'up' ? colors.green : pill.tone === 'down' ? colors.amber : colors.border }}>
+          <Text style={{ color: pill.tone === 'up' ? colors.green : pill.tone === 'down' ? colors.amber : colors.text, fontWeight: '800' }}>{pill.tone === 'up' ? '▲ ' : pill.tone === 'down' ? '▼ ' : '● '}{pill.label}</Text>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {TREND_LOOKS.map((l) => (
           <Pressable key={l.label} onPress={() => setCond(l.cond)} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: cond === l.cond ? colors.gold : colors.border, backgroundColor: cond === l.cond ? colors.tintGold : 'transparent' }}>

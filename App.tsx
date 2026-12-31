@@ -42,6 +42,7 @@ import Sealed, { SealedSet } from './src/screens/Sealed';
 import Account from './src/screens/Account';
 import Seller from './src/screens/Seller';
 import Shoebox from './src/screens/Shoebox';
+import CashOut from './src/screens/CashOut';
 import ScamCheck from './src/screens/ScamCheck';
 import BinderScan from './src/screens/BinderScan';
 import Check from './src/screens/Check';
@@ -62,6 +63,8 @@ const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionico
   eBay: ['pricetags-outline', 'pricetags'],
   Collection: ['library-outline', 'library'],
   Alerts: ['notifications-outline', 'notifications'],
+  Box: ['archive-outline', 'archive'],
+  Cash: ['cash-outline', 'cash'],
 };
 
 function Tabs() {
@@ -82,11 +85,13 @@ function Tabs() {
         ),
       })}
     >
-      <Tab.Screen name="Home" component={Home} />
+      <Tab.Screen name="Home" component={Home} options={hide} />
       <Tab.Screen name="Scan" component={Scan} />
-      <Tab.Screen name="Check" component={Check} options={{ title: 'Price check' }} />
-      <Tab.Screen name="Sell" component={Sell} options={{ title: 'Where to sell' }} />
-      <Tab.Screen name="GradeTab" component={Grade} options={{ title: 'Grading' }} />
+      <Tab.Screen name="Box" component={Shoebox} options={{ title: 'My Box' }} />
+      <Tab.Screen name="Cash" component={CashOut} options={{ title: 'Cash Out' }} />
+      <Tab.Screen name="Check" component={Check} options={{ title: 'Price check', ...hide }} />
+      <Tab.Screen name="Sell" component={Sell} options={{ title: 'Where to sell', ...hide }} />
+      <Tab.Screen name="GradeTab" component={Grade} options={{ title: 'Grading', ...hide }} />
       <Tab.Screen name="Assistant" component={Assistant} options={hide} />
       <Tab.Screen name="eBay" component={EbayListings} options={{ title: 'eBay listings', ...hide }} />
       <Tab.Screen name="Collection" component={MyCards} options={hide} />

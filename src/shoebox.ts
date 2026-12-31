@@ -15,6 +15,7 @@ export const CONDITIONS: Condition[] = ['Mint', 'Near Mint', 'Lightly Played', '
 
 /** Rules of thumb (dollars of Near Mint market price). They are guesses, not facts, and are shown to the user. */
 export const GRADE_MIN = 40; // grading costs about $30, so cheaper cards rarely pay off
+export const GRADE_SHOW_MIN = 30; // below this Near Mint value, grading loses money, so the grading question is not shown
 export const SELL_MIN = 5; // worth listing on its own after fees
 export const LOT_MIN = 1; // below this a card is bulk
 export const MAX_ITEMS = 500;

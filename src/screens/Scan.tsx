@@ -12,6 +12,7 @@ import { priceDetail, variantList } from '../api';
 import { checkOffer } from '../offer';
 import { ebaySoldUrl } from '../fallback';
 import { Linking } from 'react-native';
+import { GRADE_SHOW_MIN } from '../shoebox';
 import { PlacesToSell } from '../PlacesToSell';
 import { AlertBox, AskingBox, AuthPanel, ConfidenceBadge, ForeignMatch, TrendsPanel, Gauge, HistoryPanel, ListingPanel, SoldButton, TierPills, VintagePanel, WrongButton, useRawHistory } from '../PriceBits';
 import { catalogConfirms, fastAccepted, isEnglishCard, mergeCandidates, variantFromGuess, orderByArtwork, priceConfidence, readsAgree, signatureDistance } from '../scanlogic';
@@ -432,7 +433,7 @@ export default function Scan() {
           </Pressable>
           {moreOpen ? (
             <View style={{ gap: 14 }}>
-          {r.unit != null ? (
+          {r.unit != null && (priceDetail(card, variant).market ?? 0) >= GRADE_SHOW_MIN ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <View style={{ borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.tintSlot, borderWidth: 1, borderColor: r.verdict === 'grade' ? colors.green : colors.border }}>
                 <Text style={{ color: r.verdict === 'grade' ? colors.green : colors.muted, fontWeight: '800', fontSize: 13 }}>

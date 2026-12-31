@@ -101,3 +101,34 @@ export function guideFor(id: PlaceId, condition: string): Guide {
     ],
   };
 }
+
+/** The same ranking for a whole box: each card sold on its own, summed. The shop pays 60% of the box total. */
+export function boxPlaces(rows: { unit: number; qty: number }[]): { places: Place[]; market: number } | null {
+  const rs = rows.filter((r) => r.unit > 0 && r.qty > 0 && isFinite(r.unit));
+  if (!rs.length) return null;
+  const market = r2(rs.reduce((n, r) => n + r.unit * r.qty, 0));
+  const sum = (id: PlaceId) => {
+    let net = 0;
+    let fees = 0;
+    let ship = 0;
+    for (const r of rs) {
+      const p = placesToSell(r.unit)!.find((x) => x.id === id)!;
+      net += p.net * r.qty;
+      fees += p.fees * r.qty;
+      ship += p.shipping * r.qty;
+    }
+    return { net: r2(net), fees: r2(fees), ship: r2(ship) };
+  };
+  const mk = (id: PlaceId, name: string, speed: string): Place => {
+    const t = sum(id);
+    const cutPct = Math.round(((market - t.net) / market) * 100);
+    return { id, name, net: t.net, cutPct, fees: t.fees, shipping: t.ship, line: `Est. after ~${cutPct}% fees & shipping, one card at a time`, speed };
+  };
+  const shopNet = r2(market * SHOP_RATE);
+  const places: Place[] = [
+    mk('tcg', 'TCGplayer Marketplace', 'sells over days to weeks'),
+    mk('ebay', 'eBay', 'sells over days to weeks'),
+    { id: 'shop', name: 'Local Card Shop (Est. Buy List)', net: shopNet, cutPct: 40, fees: 0, shipping: 0, line: 'Instant cash (~60% of market, 0 fees)', speed: 'Same day' },
+  ];
+  return { places: places.sort((a, b) => b.net - a.net), market };
+}

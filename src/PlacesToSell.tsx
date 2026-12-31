@@ -23,10 +23,10 @@ function Logo({ id }: { id: Place['id'] }) {
 }
 
 /** Shown after a scan, once the condition is chosen. Ranked by what the person keeps. */
-export function PlacesToSell({ price, condition, cardName }: { price: number; condition: string; cardName: string }) {
+export function PlacesToSell({ price, condition, cardName, places: given, footer }: { price: number; condition: string; cardName: string; places?: Place[]; footer?: string }) {
   const [open, setOpen] = useState<Place | null>(null);
   const [shopsOpen, setShopsOpen] = useState(false);
-  const places = placesToSell(price);
+  const places = given ?? placesToSell(price);
   if (!places) return null;
   const go = (p: Place) => {
     if (p.id === 'shop') {
@@ -82,7 +82,7 @@ export function PlacesToSell({ price, condition, cardName }: { price: number; co
         );
       })}
       <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>
-        Estimates for a {condition} card at {formatMoney(price)}. Fees and shipping change and your account may differ. Online marketplaces may issue a 1099-K if annual sales exceed IRS/state tax thresholds.
+        {footer ?? `Estimates for a ${condition} card at ${formatMoney(price)}.`} Fees and shipping change and your account may differ. Online marketplaces may issue a 1099-K if annual sales exceed IRS/state tax thresholds.
       </Text>
 
       <Modal visible={!!open} transparent animationType="slide" onRequestClose={() => setOpen(null)}>
